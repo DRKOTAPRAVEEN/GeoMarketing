@@ -1,0 +1,2126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>GeoMarketing — Hospital Field Marketing & Referral Tracker</title>
+
+  <!-- Fonts: Inter & Noto Sans Telugu -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Telugu:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'Noto Sans Telugu', 'system-ui', 'sans-serif'] },
+          colors: {
+            leaf: { 50: '#f0fdf4', 100: '#dcfce7', 200: '#bbf7d0', 500: '#22c55e', 600: '#16a34a', 700: '#15803d', 800: '#166534', 900: '#14532d' },
+            mint: '#ecfdf5'
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Leaflet Map CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <!-- QRious for Scannable Canvas QR Code -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    body {
+      background-color: #f0fdf4;
+      color: #1e293b;
+      font-family: 'Inter', 'Noto Sans Telugu', system-ui, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f0fdf4; }
+    ::-webkit-scrollbar-thumb { background: #bbf7d0; border-radius: 9999px; }
+    .leaflet-container { font-family: 'Inter', sans-serif !important; z-index: 10; }
+    .marker-covered {
+      background: #16a34a; color: #fff; border: 2.5px solid #fff; border-radius: 9999px;
+      font-weight: 700; font-size: 11px; display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 3px 8px rgba(22,163,74,0.35);
+    }
+    .marker-pending {
+      background: #fff1f2; color: #e11d48; border: 2.5px solid #e11d48; border-radius: 9999px;
+      font-weight: 700; font-size: 11px; display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 2px 6px rgba(225,29,72,0.25);
+    }
+    .marker-home {
+      background: #0f172a; color: #fff; border: 2.5px solid #fff; border-radius: 8px;
+      font-weight: 700; font-size: 10px; display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 3px 8px rgba(15,23,42,0.35);
+    }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    .animate-fade { animation: fadeIn 0.2s ease-out forwards; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-leaf-50 text-slate-800 antialiased pb-20 md:pb-6">
+
+  <!-- ==================== TOAST CONTAINER ==================== -->
+  <div id="toast-container" class="fixed top-4 right-4 left-4 sm:left-auto z-50 flex flex-col gap-2 pointer-events-none max-w-sm"></div>
+
+  <!-- ==================== LOGIN SCREEN ==================== -->
+  <section id="login-screen" class="hidden flex-1 flex items-center justify-center p-4">
+    <div class="w-full max-w-md animate-fade">
+      <!-- Top Bar: Language + Version + Refresh -->
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2">
+          <span class="px-2.5 py-1 rounded-full bg-leaf-100 text-leaf-800 text-xs font-bold">v2.0</span>
+          <button type="button" onclick="hardRefreshApp()" title="Refresh to latest version"
+            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white border border-leaf-200 hover:bg-leaf-100 text-leaf-700 text-xs font-semibold transition">
+            <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+            <span data-i18n="refresh_app">Refresh App</span>
+          </button>
+          <button type="button" onclick="downloadSelfAsIndexHtml()" title="Download ready-to-host index.html"
+            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-leaf-600 hover:bg-leaf-700 text-white text-xs font-semibold transition">
+            <i data-lucide="download" class="w-3 h-3"></i>
+            <span>index.html</span>
+          </button>
+        </div>
+        <button type="button" onclick="toggleLanguage()"
+          class="px-3 py-1 rounded-full bg-white border border-leaf-200 text-xs font-bold text-leaf-800 hover:bg-leaf-100 transition">
+          <span id="login-lang-label">తెలుగు</span>
+        </button>
+      </div>
+
+      <!-- Brand -->
+      <div class="text-center mb-5">
+        <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-leaf-600 to-emerald-700 text-white shadow-md mb-3">
+          <i data-lucide="sprout" class="w-7 h-7"></i>
+        </div>
+        <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">GeoMarketing</h1>
+        <p class="text-xs text-slate-500 mt-1" data-i18n="app_tagline">Hospital Field Marketing, Referral & Route Intelligence</p>
+      </div>
+
+      <!-- Login Form -->
+      <div class="bg-white border border-leaf-200 rounded-2xl shadow-sm p-6">
+        <form id="login-form" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1" data-i18n="username">Username / ID</label>
+            <input id="login-user" type="text" required placeholder="e.g. superadmin, partner1, sup1, pro1"
+              class="w-full px-3.5 py-2.5 bg-leaf-50/50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-leaf-500/30 focus:border-leaf-600" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1" data-i18n="password">Password</label>
+            <input id="login-pass" type="password" required placeholder="••••••"
+              class="w-full px-3.5 py-2.5 bg-leaf-50/50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-leaf-500/30 focus:border-leaf-600" />
+          </div>
+          <div id="login-err" class="hidden text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2"></div>
+          <button type="submit"
+            class="w-full py-3 rounded-xl bg-leaf-600 hover:bg-leaf-700 text-white text-sm font-bold shadow-sm transition flex items-center justify-center gap-2">
+            <span data-i18n="sign_in">Sign In</span>
+            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+          </button>
+        </form>
+      </div>
+
+      <!-- Quick Demo Logins -->
+      <div class="mt-4 bg-white border border-leaf-200 rounded-2xl p-4 shadow-sm">
+        <p class="text-[11px] font-bold uppercase tracking-wider text-leaf-700 mb-2.5 flex items-center gap-1.5">
+          <i data-lucide="zap" class="w-3.5 h-3.5"></i>
+          <span data-i18n="quick_demo">Quick Demo Login (4 Role Tiers)</span>
+        </p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <button type="button" onclick="quickLogin('superadmin','admin123')"
+            class="p-2.5 rounded-xl border border-slate-200 hover:border-leaf-500 bg-leaf-50/40 text-left transition">
+            <p class="text-xs font-bold text-slate-800">Administration</p>
+            <p class="text-[10px] text-slate-500">Super Admin • Full Control</p>
+          </button>
+          <button type="button" onclick="quickLogin('partner1','mgmt123')"
+            class="p-2.5 rounded-xl border border-slate-200 hover:border-leaf-500 bg-leaf-50/40 text-left transition">
+            <p class="text-xs font-bold text-slate-800">Management</p>
+            <p class="text-[10px] text-slate-500">Managing Partner • Analytics</p>
+          </button>
+          <button type="button" onclick="quickLogin('sup1','sup123')"
+            class="p-2.5 rounded-xl border border-slate-200 hover:border-leaf-500 bg-leaf-50/40 text-left transition">
+            <p class="text-xs font-bold text-slate-800">Supervisor</p>
+            <p class="text-[10px] text-slate-500">Team Monitor & AD Cuts</p>
+          </button>
+          <button type="button" onclick="quickLogin('pro1','pro123')"
+            class="p-2.5 rounded-xl border border-slate-200 hover:border-leaf-500 bg-leaf-50/40 text-left transition">
+            <p class="text-xs font-bold text-slate-800">PRO 1 (Ramesh)</p>
+            <p class="text-[10px] text-slate-500">Krishna East • Field App</p>
+          </button>
+          <button type="button" onclick="quickLogin('pro2','pro123')"
+            class="sm:col-span-2 p-2.5 rounded-xl border border-slate-200 hover:border-leaf-500 bg-leaf-50/40 text-left transition flex items-center justify-between">
+            <div>
+              <p class="text-xs font-bold text-slate-800">PRO 2 (Lakshmi)</p>
+              <p class="text-[10px] text-slate-500">Khammam South • Field App</p>
+            </div>
+            <span class="text-[10px] font-mono bg-white border border-slate-200 px-2 py-0.5 rounded-md text-slate-600">pro2 / pro123</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== MAIN APP SHELL ==================== -->
+  <div id="app-shell" class="hidden flex-1 flex flex-col">
+    <!-- Top Header -->
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-leaf-200 shadow-xs">
+      <div class="max-w-7xl mx-auto px-3 sm:px-6 h-15 py-2.5 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-leaf-600 to-emerald-700 text-white flex items-center justify-center shrink-0 shadow-xs">
+            <i data-lucide="sprout" class="w-5 h-5"></i>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <h1 class="text-sm sm:text-base font-extrabold text-slate-900 truncate">GeoMarketing</h1>
+              <span id="hdr-role-badge" class="hidden sm:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-leaf-100 text-leaf-800"></span>
+            </div>
+            <p id="hdr-user-name" class="text-[11px] text-slate-500 truncate"></p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <!-- Branch Selector -->
+          <select id="branch-selector" onchange="changeBranch(this.value)"
+            class="bg-leaf-50 border border-leaf-200 rounded-xl px-2 sm:px-3 py-1.5 text-xs font-semibold text-leaf-900 focus:outline-none max-w-[125px] sm:max-w-none truncate">
+          </select>
+
+          <!-- Language Toggle -->
+          <button type="button" onclick="toggleLanguage()"
+            class="px-2.5 py-1.5 rounded-xl bg-white border border-leaf-200 hover:bg-leaf-50 text-xs font-bold text-leaf-800 transition">
+            <span id="hdr-lang-label">తెలుగు</span>
+          </button>
+
+          <!-- Sync / Refresh -->
+          <button type="button" onclick="syncAppData()" title="Sync Data"
+            class="p-2 rounded-xl bg-white border border-leaf-200 hover:bg-leaf-50 text-leaf-700 transition">
+            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+          </button>
+
+          <!-- Logout -->
+          <button type="button" onclick="logoutUser()" title="Logout"
+            class="p-2 sm:px-3 sm:py-1.5 rounded-xl bg-rose-50 border border-rose-200 hover:bg-rose-100 text-rose-700 text-xs font-bold flex items-center gap-1 transition">
+            <i data-lucide="log-out" class="w-4 h-4"></i>
+            <span class="hidden sm:inline" data-i18n="logout">Logout</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Desktop Horizontal Nav -->
+      <nav id="desktop-nav" class="hidden md:flex max-w-7xl mx-auto px-6 gap-1 pb-2 overflow-x-auto"></nav>
+    </header>
+
+    <!-- Broadcast Banner (if active) -->
+    <div id="broadcast-banner" class="hidden bg-gradient-to-r from-leaf-700 to-emerald-700 text-white px-4 py-2 text-xs">
+      <div class="max-w-7xl mx-auto flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <i data-lucide="megaphone" class="w-4 h-4 shrink-0 text-leaf-200"></i>
+          <p id="broadcast-banner-text" class="truncate font-medium"></p>
+        </div>
+        <button type="button" onclick="document.getElementById('broadcast-banner').classList.add('hidden')" class="text-leaf-200 hover:text-white shrink-0">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Dynamic View Container -->
+    <main id="main-content" class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-5"></main>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav id="mobile-nav" class="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-leaf-200 px-1 py-1.5 flex justify-around items-center shadow-lg"></nav>
+  </div>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- Generic Dynamic Modal -->
+  <div id="app-modal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+    <div id="app-modal-box" class="bg-white rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-fade">
+      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-leaf-50/50">
+        <h3 id="app-modal-title" class="text-sm font-bold text-slate-900">Modal</h3>
+        <button type="button" onclick="closeModal()" class="p-1.5 rounded-lg hover:bg-leaf-100 text-slate-500">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div id="app-modal-body" class="p-5 overflow-y-auto flex-1"></div>
+    </div>
+  </div>
+
+  <!-- WebRTC Live Camera Modal -->
+  <div id="camera-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full overflow-hidden shadow-2xl">
+      <div class="px-4 py-3 border-b flex items-center justify-between">
+        <h3 class="text-sm font-bold">Live Camera</h3>
+        <button type="button" onclick="closeWebRTC()" class="p-1 rounded-lg hover:bg-slate-100"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="bg-black aspect-[4/3]"><video id="webrtc-video" autoplay playsinline class="w-full h-full object-cover"></video></div>
+      <div class="p-3 bg-leaf-50 flex justify-end gap-2">
+        <button type="button" onclick="closeWebRTC()" class="px-4 py-2 rounded-xl border bg-white text-xs font-semibold">Cancel</button>
+        <button type="button" onclick="snapWebRTC()" class="px-4 py-2 rounded-xl bg-leaf-600 text-white text-xs font-bold">Capture</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden Canvas for Photo Watermarking & Avatar Compression -->
+  <canvas id="work-canvas" class="hidden"></canvas>
+
+  <!-- ==================== APPLICATION SCRIPT ==================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { initializeFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // FIREBASE CONFIGURATION (Paste your Firebase Web App config below)
+    // =========================================================================
+    const USER_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyCh5mASh-12r0_3mcg5nzB4Jcyl7BhZdD0",
+  authDomain: "geomarketing-24055.firebaseapp.com",
+  projectId: "geomarketing-24055",
+  storageBucket: "geomarketing-24055.firebasestorage.app",
+  messagingSenderId: "423886265136",
+  appId: "1:423886265136:web:7976a7355472a13e0f86f5"
+    };
+
+    const APP_VERSION = '2.0';
+    const LS_KEY_DB = 'geomarketing_db_v2';
+    const LS_KEY_SESSION = 'geomarketing_session_v2';
+
+    // ==================== BILINGUAL DICTIONARY (EN / TE) ====================
+    const I18N = {
+      en: {
+        app_tagline: 'Hospital Field Marketing, Referral & Route Intelligence',
+        refresh_app: 'Refresh App', username: 'Username / ID', password: 'Password', sign_in: 'Sign In',
+        quick_demo: 'Quick Demo Login (4 Role Tiers)', logout: 'Logout',
+        nav_home: 'Home', nav_directory: 'Directory', nav_camera: 'Visit Cam', nav_leads: 'Leads',
+        nav_timetable: 'Timetable', nav_finance: 'Finance', nav_analytics: 'Analytics', nav_masters: 'Masters',
+        on_duty: 'On Duty', on_leave: 'On Leave / Absent', broadcasts: 'Broadcasts',
+        incoming_referrals: "Today's Incoming Referrals", coverage_checklist: "Today's Coverage Checklist",
+        capture_visit: 'Capture Field Visit', add_lead: 'Add Patient Lead', route_timetable: 'Route Timetable',
+        add_agent: 'Add Referral Agent', search_placeholder: 'Search Unique ID, Name, Phone, Village...',
+        modifications_log: 'Modifications Log', select_agent_first: 'Select or Create a Referral Agent Card First',
+        all_branches: 'All Branches', present: 'Present', absent: 'Absent', settled: 'Settled', pending: 'Pending'
+      },
+      te: {
+        app_tagline: 'హాస్పిటల్ ఫీల్డ్ మార్కెటింగ్, రిఫరల్ & రూట్ ట్రాకర్',
+        refresh_app: 'యాప్ రిఫ్రెష్', username: 'యూజర్‌నేమ్ / ఐడి', password: 'పాస్‌వర్డ్', sign_in: 'లాగిన్ చేయండి',
+        quick_demo: 'త్వరిత డెమో లాగిన్ (4 స్థాయిలు)', logout: 'లాగౌట్',
+        nav_home: 'హోమ్', nav_directory: 'డైరెక్టరీ', nav_camera: 'విజిట్ క్యామ్', nav_leads: 'లీడ్స్',
+        nav_timetable: 'టైమ్‌టేబుల్', nav_finance: 'ఫైనాన్స్', nav_analytics: 'అనలిటిక్స్', nav_masters: 'మాస్టర్స్',
+        on_duty: 'డ్యూటీలో ఉన్నవారు', on_leave: 'సెలవు / గైర్హాజరు', broadcasts: 'ప్రకటనలు',
+        incoming_referrals: 'ఈరోజు వచ్చిన రిఫరల్స్', coverage_checklist: 'ఈరోజు కవరేజ్ జాబితా',
+        capture_visit: 'ఫీల్డ్ విజిట్ ఫోటో', add_lead: 'పేషెంట్ లీడ్ జోడించు', route_timetable: 'రూట్ టైమ్‌టేబుల్',
+        add_agent: 'రిఫరల్ ఏజెంట్ జోడించు', search_placeholder: 'ఐడి, పేరు, ఫోన్, గ్రామం వెతకండి...',
+        modifications_log: 'మార్పుల చరిత్ర', select_agent_first: 'ముందుగా రిఫరల్ ఏజెంట్ కార్డ్ ఎంచుకోండి లేదా సృష్టించండి',
+        all_branches: 'అన్ని బ్రాంచ్‌లు', present: 'హాజరు', absent: 'గైర్హాజరు', settled: 'చెల్లించబడింది', pending: 'పెండింగ్'
+      }
+    };
+
+    // ==================== STATE & DEFAULT SEED DATA ====================
+    let fbDb = null;
+    let fbAuth = null;
+    let useCloud = false;
+    let activeMap = null;
+    let activeCharts = [];
+    let webrtcStream = null;
+
+    const session = {
+      userId: null,
+      lang: 'en',
+      branchId: 'ALL',
+      activeTab: 'home',
+      showPrivacyRating: false
+    };
+
+    const todayStr = () => {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    };
+
+    function buildSeedDB() {
+      const t = todayStr();
+      const now = new Date();
+      const ts = (hrsAgo, minsAgo = 0) => new Date(now.getTime() - (hrsAgo * 3600000) - (minsAgo * 60000)).toISOString();
+
+      return {
+        branches: [
+          { id: 'br_main', name: 'Main Hospital' },
+          { id: 'br_2', name: 'Branch 2 - Khammam' }
+        ],
+        categories: ['RMP', 'ANM', 'Lab Technician', 'Pharmacist', 'Ambulance', 'Other Hospital Staff'],
+        routes: [
+          { id: 'rt_1', branchId: 'br_main', name: 'Krishna East', whatsappUrl: 'https://chat.whatsapp.com/KrishnaEastRoute', mandals: ['Avanigadda - 1', 'Avanigadda - 2', 'Challapalli', 'Mopidevi'] },
+          { id: 'rt_2', branchId: 'br_2', name: 'Khammam South', whatsappUrl: 'https://chat.whatsapp.com/KhammamSouthRoute', mandals: ['Madhira - 1', 'Wyra', 'Bonakal'] }
+        ],
+        settings: {
+          mapExpiry: 'daily', // daily | weekly | monthly
+          pfEnabled: true,
+          pfPercent: 12,
+          fuelPrice: 109,
+          rolePermissions: {
+            managementCanDeleteVisits: false,
+            supervisorCanEditVisits: false
+          }
+        },
+        users: [
+          { id: 'u_sa', username: 'superadmin', password: 'admin123', name: 'Dr. Prasad (Super Admin)', role: 'super_admin', branchId: 'ALL', status: 'Active', avatar: '' },
+          { id: 'u_mg', username: 'partner1', password: 'mgmt123', name: 'Srinivas Rao (Managing Partner)', role: 'management', branchId: 'ALL', status: 'Active', avatar: '' },
+          { id: 'u_sup', username: 'sup1', password: 'sup123', name: 'Anitha Devi (Supervisor)', role: 'supervisor', branchId: 'br_main', status: 'Active', avatar: '' },
+          {
+            id: 'u_pro1', username: 'pro1', password: 'pro123', name: 'Ramesh Babu', role: 'pro', branchId: 'br_main',
+            routeId: 'rt_1', baseSalary: 18000, dailyTaDa: 250, mileage: 45, status: 'Active',
+            homeLat: 16.0215, homeLng: 80.9195, avatar: '', manualBadges: [{ type: 'up', note: 'Great OP conversion in Avanigadda', date: t }],
+            advances: [{ id: 'adv_1', amount: 6000, mode: 'installments', months: 3, remaining: 4000, date: t }]
+          },
+          {
+            id: 'u_pro2', username: 'pro2', password: 'pro123', name: 'Lakshmi Narayana', role: 'pro', branchId: 'br_2',
+            routeId: 'rt_2', baseSalary: 17000, dailyTaDa: 250, mileage: 50, status: 'Active',
+            homeLat: 16.9250, homeLng: 80.3650, avatar: '', manualBadges: [], advances: []
+          },
+          {
+            id: 'u_pro3', username: 'pro3', password: 'pro123', name: 'Venkatesh (Former PRO)', role: 'pro', branchId: 'br_main',
+            routeId: 'rt_1', baseSalary: 16000, dailyTaDa: 200, mileage: 45, status: 'Resigned',
+            homeLat: 16.1120, homeLng: 80.9350, avatar: '', manualBadges: [], advances: []
+          }
+        ],
+        agents: [
+          {
+            id: 'ag_1', uniqueId: 'RMP-1001', branchId: 'br_main', category: 'RMP',
+            district: 'Krishna', mandal: 'Avanigadda - 1', village: 'Avanigadda', name: 'Dr. Subba Rao',
+            phone: '9848011223', mapsLink: 'https://www.google.com/maps?q=16.0235,80.9225', lat: 16.0235, lng: 80.9225,
+            street: 'Main Bazar', area: 'Bus Stand Center', association: 'AP RMP Association', rating: 5, createdAt: ts(120)
+          },
+          {
+            id: 'ag_2', uniqueId: 'RMP-1002', branchId: 'br_main', category: 'ANM',
+            district: 'Krishna', mandal: 'Avanigadda - 1', village: 'Puligadda', name: 'Padmavathi ANM',
+            phone: '9848022334', mapsLink: 'https://www.google.com/maps?q=16.0410,80.9050', lat: 16.0410, lng: 80.9050,
+            street: 'Canal Road', area: 'Sub-Center', association: 'State ANM Union', rating: 4, createdAt: ts(100)
+          },
+          {
+            id: 'ag_3', uniqueId: 'RMP-1003', branchId: 'br_main', category: 'Lab Technician',
+            district: 'Krishna', mandal: 'Challapalli', village: 'Challapalli', name: 'Kiran Diagnostics',
+            phone: '9848033445', mapsLink: 'https://www.google.com/maps?q=16.1135,80.9365', lat: 16.1135, lng: 80.9365,
+            street: 'Hospital Road', area: 'Old Town', association: 'Lab Tech Guild', rating: 4, createdAt: ts(90)
+          },
+          {
+            id: 'ag_4', uniqueId: 'RMP-1004', branchId: 'br_2', category: 'Pharmacist',
+            district: 'Khammam', mandal: 'Madhira - 1', village: 'Madhira', name: 'Sri Sai Medicals (Suresh)',
+            phone: '9848044556', mapsLink: 'https://www.google.com/maps?q=16.9275,80.3690', lat: 16.9275, lng: 80.3690,
+            street: 'Station Road', area: 'Market Yard', association: 'Chemists Assoc', rating: 5, createdAt: ts(80)
+          }
+        ],
+        visits: [
+          {
+            id: 'vis_1', branchId: 'br_main', proId: 'u_pro1', proName: 'Ramesh Babu',
+            agentId: 'ag_1', agentUniqueId: 'RMP-1001', agentName: 'Dr. Subba Rao',
+            mandal: 'Avanigadda - 1', village: 'Avanigadda', lat: 16.0235, lng: 80.9225,
+            timestamp: ts(3, 15), dateStr: t, photo: ''
+          },
+          {
+            id: 'vis_2', branchId: 'br_main', proId: 'u_pro1', proName: 'Ramesh Babu',
+            agentId: 'ag_2', agentUniqueId: 'RMP-1002', agentName: 'Padmavathi ANM',
+            mandal: 'Avanigadda - 1', village: 'Puligadda', lat: 16.0410, lng: 80.9050,
+            timestamp: ts(1, 30), dateStr: t, photo: ''
+          },
+          {
+            id: 'vis_3', branchId: 'br_main', proId: 'u_pro3', proName: 'Venkatesh (Former PRO)',
+            agentId: 'ag_1', agentUniqueId: 'RMP-1001', agentName: 'Dr. Subba Rao',
+            mandal: 'Avanigadda - 1', village: 'Avanigadda', lat: 16.0235, lng: 80.9225,
+            timestamp: ts(48), dateStr: new Date(now.getTime() - 48*3600000).toISOString().slice(0,10), photo: ''
+          }
+        ],
+        leads: [
+          {
+            id: 'ld_1', branchId: 'br_main', proId: 'u_pro1', agentId: 'ag_1', agentUniqueId: 'RMP-1001', agentName: 'Dr. Subba Rao',
+            patientName: 'Sita Mahalakshmi', age: 42, sex: 'Female', village: 'Avanigadda', mandal: 'Avanigadda - 1', district: 'Krishna', phone: '9000112233',
+            pid: 'PID-2026-081', pidCreatedAt: ts(2, 10), sharedAt: ts(2, 45), dateStr: t,
+            caseType: 'IP', billingType: 'Paid', isDirectOverride: false, directNote: '',
+            amountPaid: 45000, cutMode: 'percent', cutValue: 10, cutAmount: 4500, voucherNo: 'VCH-2026-01', payMode: 'UPI', settled: true
+          },
+          {
+            id: 'ld_2', branchId: 'br_main', proId: 'u_pro1', agentId: 'ag_2', agentUniqueId: 'RMP-1002', agentName: 'Padmavathi ANM',
+            patientName: 'Nageswara Rao', age: 58, sex: 'Male', village: 'Puligadda', mandal: 'Avanigadda - 1', district: 'Krishna', phone: '9000445566',
+            pid: '', pidCreatedAt: '', sharedAt: ts(1, 10), dateStr: t,
+            caseType: 'OP', billingType: 'Paid', isDirectOverride: false, directNote: '',
+            amountPaid: 0, cutMode: 'fixed', cutValue: 0, cutAmount: 0, voucherNo: '', payMode: 'Cash', settled: false
+          },
+          {
+            id: 'ld_3', branchId: 'br_main', proId: 'u_pro1', agentId: 'ag_1', agentUniqueId: 'RMP-1001', agentName: 'Dr. Subba Rao',
+            patientName: 'Sita Mahalakshmi', age: 42, sex: 'Female', village: 'Avanigadda', mandal: 'Avanigadda - 1', district: 'Krishna', phone: '9000112233',
+            pid: 'PID-2026-081', pidCreatedAt: ts(4, 0), sharedAt: ts(1, 0), dateStr: t, // RETROACTIVE RED FLAG!
+            caseType: 'OP', billingType: 'Paid', isDirectOverride: false, directNote: '',
+            amountPaid: 2500, cutMode: 'fixed', cutValue: 300, cutAmount: 300, voucherNo: '', payMode: 'Cash', settled: false
+          },
+          {
+            id: 'ld_4', branchId: 'br_2', proId: 'u_pro2', agentId: 'ag_4', agentUniqueId: 'RMP-1004', agentName: 'Sri Sai Medicals (Suresh)',
+            patientName: 'Kavitha Devi', age: 31, sex: 'Female', village: 'Madhira', mandal: 'Madhira - 1', district: 'Khammam', phone: '9000778899',
+            pid: 'PID-2026-095', pidCreatedAt: ts(1, 20), sharedAt: ts(2, 0), dateStr: t,
+            caseType: 'IVF', billingType: 'Paid', isDirectOverride: false, directNote: '',
+            amountPaid: 165000, cutMode: 'percent', cutValue: 5, cutAmount: 8250, voucherNo: 'VCH-2026-02', payMode: 'UPI', settled: true
+          }
+        ],
+        timetable: [
+          { id: 'tt_1', branchId: 'br_main', proId: 'u_pro1', dateStr: t, mandal: 'Avanigadda - 1' },
+          { id: 'tt_2', branchId: 'br_main', proId: 'u_pro1', dateStr: new Date(now.getTime() + 86400000).toISOString().slice(0,10), mandal: 'Avanigadda - 2' },
+          { id: 'tt_3', branchId: 'br_2', proId: 'u_pro2', dateStr: t, mandal: 'Madhira - 1' }
+        ],
+        attendanceOverrides: {}, // key: `${proId}_${dateStr}` -> 'Present' | 'Leave' | 'Long Leave' | 'Paid Off' | 'Absent'
+        modifications: [
+          { id: 'mod_1', entityType: 'Agent', entityId: 'RMP-1001', byName: 'Ramesh Babu', timestamp: ts(5), summary: 'Updated street name to Main Bazar' }
+        ],
+        broadcasts: [
+          { id: 'bc_1', text: 'Welcome to GeoMarketing v2.0! Please ensure PID is updated before 8:00 PM for all daily OP/IP referrals.', by: 'Dr. Prasad (Super Admin)', timestamp: ts(6) }
+        ]
+      };
+    }
+
+    let DB = buildSeedDB();
+
+    // ==================== PERSISTENCE (FIREBASE + LOCALSTORAGE) ====================
+    function getMasterDocRef() {
+      const appId = typeof __app_id !== 'undefined' ? __app_id : 'geomarketing-prod';
+      return doc(fbDb, 'artifacts', appId, 'public', 'data', 'gm_state', 'master_doc');
+    }
+
+    function withTimeout(promise, ms) {
+      return Promise.race([
+        promise,
+        new Promise((_, reject) => setTimeout(() => reject(new Error('Cloud sync timeout')), ms))
+      ]);
+    }
+
+    async function initStorage() {
+      // 1. Load session & local cache immediately so the app opens without blocking
+      try {
+        const savedSess = JSON.parse(localStorage.getItem(LS_KEY_SESSION) || '{}');
+        if (savedSess.lang) session.lang = savedSess.lang;
+        if (savedSess.branchId) session.branchId = savedSess.branchId;
+        if (savedSess.userId) session.userId = savedSess.userId;
+      } catch {}
+
+      try {
+        const raw = localStorage.getItem(LS_KEY_DB);
+        if (raw) DB = JSON.parse(raw);
+        else localStorage.setItem(LS_KEY_DB, JSON.stringify(DB));
+      } catch {}
+
+      // 2. Connect to Firebase with long-polling (prevents 10s WebChannel timeout in iframes/mobile networks)
+      try {
+        let cfg = null;
+        if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+          cfg = JSON.parse(__firebase_config);
+        } else if (USER_FIREBASE_CONFIG.apiKey && USER_FIREBASE_CONFIG.apiKey !== 'PASTE_API_KEY_HERE' && USER_FIREBASE_CONFIG.apiKey !== 'YOUR_API_KEY') {
+          cfg = USER_FIREBASE_CONFIG;
+        }
+        if (cfg) {
+          const app = initializeApp(cfg);
+          fbDb = initializeFirestore(app, {
+            experimentalForceLongPolling: true,
+            useFetchStreams: false
+          });
+          fbAuth = getAuth(app);
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            await withTimeout(signInWithCustomToken(fbAuth, __initial_auth_token), 6000);
+          } else {
+            await withTimeout(signInAnonymously(fbAuth), 6000);
+          }
+          useCloud = true;
+          const snap = await withTimeout(getDoc(getMasterDocRef()), 6000);
+          if (snap.exists() && snap.data().payload) {
+            DB = JSON.parse(snap.data().payload);
+            try { localStorage.setItem(LS_KEY_DB, JSON.stringify(DB)); } catch {}
+          } else {
+            await saveDB();
+          }
+        }
+      } catch (e) {
+        useCloud = false;
+        console.warn('Cloud sync unavailable, running in local offline mode:', e.message || e);
+      }
+    }
+
+    async function saveDB() {
+      try { localStorage.setItem(LS_KEY_DB, JSON.stringify(DB)); } catch {}
+      if (useCloud && fbDb && fbAuth?.currentUser) {
+        try {
+          await withTimeout(setDoc(getMasterDocRef(), { payload: JSON.stringify(DB), updatedAt: new Date().toISOString() }), 6000);
+        } catch (e) {
+          console.warn('Cloud save skipped (saved locally):', e.message || e);
+        }
+      }
+    }
+
+    window.syncAppData = async () => {
+      if (useCloud && fbDb && fbAuth?.currentUser) {
+        try {
+          const snap = await withTimeout(getDoc(getMasterDocRef()), 6000);
+          if (snap.exists() && snap.data().payload) {
+            DB = JSON.parse(snap.data().payload);
+            try { localStorage.setItem(LS_KEY_DB, JSON.stringify(DB)); } catch {}
+            renderActiveTab();
+            toast('Synced with cloud database!', 'success');
+            return;
+          }
+        } catch (e) {
+          console.warn('Manual sync failed:', e.message || e);
+        }
+      }
+      renderActiveTab();
+      toast('Refreshed local data.', 'info');
+    };
+
+    function saveSession() {
+      try { localStorage.setItem(LS_KEY_SESSION, JSON.stringify({ userId: session.userId, lang: session.lang, branchId: session.branchId })); } catch {}
+    }
+
+    // ==================== HELPERS ====================
+    const t = (key) => (I18N[session.lang]?.[key] || I18N.en[key] || key);
+    const currentUser = () => DB.users.find(u => u.id === session.userId) || null;
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    const fmtTime = (iso) => iso ? new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '--';
+    const fmtDateTime = (iso) => iso ? new Date(iso).toLocaleString([], { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' }) : '--';
+    const haversineKm = (a1, o1, a2, o2) => {
+      if ([a1,o1,a2,o2].some(v => v == null || isNaN(v))) return 0;
+      const R = 6371, dLat = (a2-a1)*Math.PI/180, dLon = (o2-o1)*Math.PI/180;
+      const x = Math.sin(dLat/2)**2 + Math.cos(a1*Math.PI/180)*Math.cos(a2*Math.PI/180)*Math.sin(dLon/2)**2;
+      return R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1-x));
+    };
+
+    function filterBranch(arr) {
+      if (session.branchId === 'ALL') return arr;
+      return arr.filter(x => x.branchId === session.branchId || x.branchId === 'ALL');
+    }
+
+    function toast(msg, type = 'success') {
+      const box = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const cls = type === 'error' ? 'bg-rose-700 text-white' : type === 'info' ? 'bg-slate-800 text-white' : 'bg-leaf-700 text-white';
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold animate-fade ${cls}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 250); }, 2800);
+    }
+
+    function openModal(title, html, maxW = 'max-w-lg') {
+      document.getElementById('app-modal-title').textContent = title;
+      document.getElementById('app-modal-body').innerHTML = html;
+      const box = document.getElementById('app-modal-box');
+      box.className = `bg-white rounded-2xl w-full ${maxW} max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-fade`;
+      document.getElementById('app-modal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+    window.closeModal = () => document.getElementById('app-modal').classList.add('hidden');
+
+    function applyStaticI18n() {
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        el.textContent = t(el.getAttribute('data-i18n'));
+      });
+      const lbl = session.lang === 'en' ? 'తెలుగు' : 'English';
+      const l1 = document.getElementById('login-lang-label');
+      const l2 = document.getElementById('hdr-lang-label');
+      if (l1) l1.textContent = lbl;
+      if (l2) l2.textContent = lbl;
+    }
+
+    window.toggleLanguage = () => {
+      session.lang = session.lang === 'en' ? 'te' : 'en';
+      saveSession();
+      applyStaticI18n();
+      if (currentUser()) { renderNavs(); renderActiveTab(); }
+    };
+
+    window.hardRefreshApp = () => {
+      toast('Refreshing to latest version...', 'info');
+      setTimeout(() => window.location.reload(true), 400);
+    };
+
+    window.downloadSelfAsIndexHtml = () => {
+      const html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+      const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'index.html';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toast('Downloaded index.html to your Downloads folder!', 'success');
+    };
+
+    window.changeBranch = (brId) => {
+      session.branchId = brId;
+      saveSession();
+      renderActiveTab();
+    };
+
+    // ==================== LEAD STATUS ENGINE ====================
+    function getLeadStatus(lead) {
+      const now = new Date();
+      const shared = new Date(lead.sharedAt);
+      const isRetroactive = lead.pid && lead.pidCreatedAt && (new Date(lead.pidCreatedAt) < shared);
+
+      if (lead.pid) {
+        return {
+          code: 'green',
+          label: isRetroactive ? 'Fruitful (RED FLAG)' : 'Fruitful (PID)',
+          badgeClass: isRetroactive ? 'bg-rose-600 text-white' : 'bg-leaf-100 text-leaf-800 border border-leaf-300',
+          isRetroactive
+        };
+      }
+      const daysDiff = (now - shared) / (1000 * 3600 * 24);
+      if (daysDiff > 30) {
+        return { code: 'grey', label: 'Non-Quality (>30d)', badgeClass: 'bg-slate-200 text-slate-600', isRetroactive: false };
+      }
+      // Check if past 8:00 PM on visit day
+      const cutoff = new Date(lead.dateStr + 'T20:00:00');
+      if (now > cutoff) {
+        return { code: 'red', label: 'Overdue (No PID)', badgeClass: 'bg-rose-100 text-rose-700 border border-rose-300', isRetroactive: false };
+      }
+      return { code: 'orange', label: 'Pending PID', badgeClass: 'bg-amber-100 text-amber-800 border border-amber-300', isRetroactive: false };
+    }
+
+    // ==================== AUTHENTICATION ====================
+    window.quickLogin = (u, p) => {
+      document.getElementById('login-user').value = u;
+      document.getElementById('login-pass').value = p;
+      document.getElementById('login-form').dispatchEvent(new Event('submit'));
+    };
+
+    document.getElementById('login-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const u = document.getElementById('login-user').value.trim().toLowerCase();
+      const p = document.getElementById('login-pass').value;
+      const found = DB.users.find(x => x.username.toLowerCase() === u && x.password === p);
+      const err = document.getElementById('login-err');
+      if (!found) {
+        err.textContent = 'Invalid credentials.'; err.classList.remove('hidden'); return;
+      }
+      if (found.status === 'Resigned') {
+        err.textContent = 'This PRO account is Disabled/Resigned.'; err.classList.remove('hidden'); return;
+      }
+      err.classList.add('hidden');
+      session.userId = found.id;
+      if (found.role === 'pro' || found.role === 'supervisor') session.branchId = found.branchId || 'br_main';
+      session.activeTab = 'home';
+      saveSession();
+      enterApp();
+    });
+
+    window.logoutUser = () => {
+      session.userId = null;
+      saveSession();
+      document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('login-screen').classList.remove('hidden');
+      applyStaticI18n();
+      lucide.createIcons();
+    };
+
+    function enterApp() {
+      const user = currentUser();
+      if (!user) return logoutUser();
+      document.getElementById('login-screen').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+
+      const roleLabels = { super_admin: 'Administration', management: 'Management', supervisor: 'Supervisor', pro: 'Marketing Executive (PRO)' };
+      document.getElementById('hdr-role-badge').textContent = roleLabels[user.role];
+      document.getElementById('hdr-user-name').textContent = user.name;
+
+      // Branch selector
+      const brSel = document.getElementById('branch-selector');
+      if (user.role === 'pro') {
+        brSel.innerHTML = DB.branches.filter(b => b.id === user.branchId).map(b => `<option value="${b.id}">${esc(b.name)}</option>`).join('');
+        session.branchId = user.branchId;
+      } else {
+        brSel.innerHTML = `<option value="ALL">${t('all_branches')}</option>` + DB.branches.map(b => `<option value="${b.id}">${esc(b.name)}</option>`).join('');
+        brSel.value = session.branchId;
+      }
+
+      // Broadcast banner
+      if (DB.broadcasts.length) {
+        const latest = DB.broadcasts[0];
+        document.getElementById('broadcast-banner-text').textContent = `${latest.text} — ${latest.by}`;
+        document.getElementById('broadcast-banner').classList.remove('hidden');
+      }
+
+      applyStaticI18n();
+      renderNavs();
+      renderActiveTab();
+    }
+
+    // ==================== NAVIGATION ====================
+    function getNavItems() {
+      const role = currentUser()?.role;
+      const items = [
+        { id: 'home', icon: 'home', label: t('nav_home') },
+        { id: 'directory', icon: 'book-user', label: t('nav_directory') },
+        ...(role === 'pro' ? [{ id: 'camera', icon: 'camera', label: t('nav_camera') }] : []),
+        { id: 'leads', icon: 'users-round', label: t('nav_leads') },
+        { id: 'timetable', icon: 'calendar-clock', label: t('nav_timetable') },
+        ...(role !== 'pro' ? [{ id: 'finance', icon: 'indian-rupee', label: t('nav_finance') }] : []),
+        ...(role !== 'pro' ? [{ id: 'analytics', icon: 'bar-chart-3', label: t('nav_analytics') }] : []),
+        ...(role === 'super_admin' || role === 'management' ? [{ id: 'masters', icon: 'sliders-horizontal', label: t('nav_masters') }] : [])
+      ];
+      return items;
+    }
+
+    function renderNavs() {
+      const items = getNavItems();
+      const dNav = document.getElementById('desktop-nav');
+      const mNav = document.getElementById('mobile-nav');
+
+      dNav.innerHTML = items.map(it => `
+        <button type="button" onclick="switchTab('${it.id}')"
+          class="px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition ${session.activeTab === it.id ? 'bg-leaf-600 text-white shadow-xs' : 'text-slate-600 hover:bg-leaf-50'}">
+          <i data-lucide="${it.icon}" class="w-4 h-4"></i>
+          <span>${it.label}</span>
+        </button>
+      `).join('');
+
+      mNav.innerHTML = items.slice(0, 6).map(it => `
+        <button type="button" onclick="switchTab('${it.id}')"
+          class="flex flex-col items-center justify-center px-2 py-1 rounded-xl text-[10px] font-semibold transition ${session.activeTab === it.id ? 'text-leaf-700 bg-leaf-50' : 'text-slate-500'}">
+          <i data-lucide="${it.icon}" class="w-5 h-5 mb-0.5"></i>
+          <span class="truncate max-w-[58px]">${it.label}</span>
+        </button>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    window.switchTab = (tabId) => {
+      session.activeTab = tabId;
+      renderNavs();
+      renderActiveTab();
+    };
+
+    function clearChartsAndMap() {
+      activeCharts.forEach(c => { try { c.destroy(); } catch {} });
+      activeCharts = [];
+      if (activeMap) { try { activeMap.remove(); } catch {} activeMap = null; }
+    }
+
+    function renderActiveTab() {
+      clearChartsAndMap();
+      const tab = session.activeTab;
+      if (tab === 'home') renderHome();
+      else if (tab === 'directory') renderDirectory();
+      else if (tab === 'camera') renderCameraTab();
+      else if (tab === 'leads') renderLeadsTab();
+      else if (tab === 'timetable') renderTimetableTab();
+      else if (tab === 'finance') renderFinanceTab();
+      else if (tab === 'analytics') renderAnalyticsTab();
+      else if (tab === 'masters') renderMastersTab();
+      lucide.createIcons();
+    }
+
+    // =========================================================================
+    // MODULE 1: HOME DASHBOARD
+    // =========================================================================
+    function renderHome() {
+      const user = currentUser();
+      const mc = document.getElementById('main-content');
+      const tDate = todayStr();
+
+      if (user.role === 'pro') {
+        const myLeadsToday = DB.leads.filter(l => l.proId === user.id && l.dateStr === tDate);
+        const myVisitsToday = DB.visits.filter(v => v.proId === user.id && v.dateStr === tDate);
+        const myTT = DB.timetable.find(x => x.proId === user.id && x.dateStr === tDate);
+        const targetMandal = myTT?.mandal || (DB.routes.find(r => r.id === user.routeId)?.mandals[0] || '');
+        const mandalAgents = DB.agents.filter(a => a.mandal === targetMandal);
+        const coveredIds = new Set(myVisitsToday.map(v => v.agentId));
+
+        // Group referrals by Mandal -> Village -> RMP
+        const refByMandal = {};
+        myLeadsToday.forEach(l => {
+          refByMandal[l.mandal] = refByMandal[l.mandal] || {};
+          refByMandal[l.mandal][l.village] = refByMandal[l.mandal][l.village] || {};
+          refByMandal[l.mandal][l.village][l.agentName] = (refByMandal[l.mandal][l.village][l.agentName] || 0) + 1;
+        });
+
+        mc.innerHTML = `
+          <div class="space-y-4 animate-fade">
+            <!-- Quick Actions -->
+            <div class="grid grid-cols-3 gap-2.5">
+              <button onclick="switchTab('camera')" class="p-3.5 rounded-2xl bg-leaf-600 hover:bg-leaf-700 text-white shadow-sm flex flex-col items-center gap-1.5 transition">
+                <i data-lucide="camera" class="w-5 h-5"></i>
+                <span class="text-xs font-bold text-center">${t('capture_visit')}</span>
+              </button>
+              <button onclick="openLeadModal()" class="p-3.5 rounded-2xl bg-white border border-leaf-200 hover:border-leaf-500 text-leaf-800 shadow-xs flex flex-col items-center gap-1.5 transition">
+                <i data-lucide="user-plus" class="w-5 h-5 text-leaf-600"></i>
+                <span class="text-xs font-bold text-center">${t('add_lead')}</span>
+              </button>
+              <button onclick="switchTab('timetable')" class="p-3.5 rounded-2xl bg-white border border-leaf-200 hover:border-leaf-500 text-leaf-800 shadow-xs flex flex-col items-center gap-1.5 transition">
+                <i data-lucide="calendar-clock" class="w-5 h-5 text-leaf-600"></i>
+                <span class="text-xs font-bold text-center">${t('route_timetable')}</span>
+              </button>
+            </div>
+
+            <!-- Punch-in Summary -->
+            <div class="bg-white border border-leaf-200 rounded-2xl p-4 shadow-xs grid grid-cols-3 gap-3 text-center">
+              <div><p class="text-[11px] text-slate-500">Punch-In (1st Pic)</p><p class="text-sm font-bold text-leaf-700">${myVisitsToday[0] ? fmtTime(myVisitsToday[0].timestamp) : '--'}</p></div>
+              <div><p class="text-[11px] text-slate-500">Punch-Out (Last)</p><p class="text-sm font-bold text-slate-800">${myVisitsToday.length ? fmtTime(myVisitsToday[myVisitsToday.length-1].timestamp) : '--'}</p></div>
+              <div><p class="text-[11px] text-slate-500">Visits Today</p><p class="text-sm font-bold text-leaf-700">${myVisitsToday.length}</p></div>
+            </div>
+
+            <!-- Section 1: Today's Incoming Referrals -->
+            <div class="bg-white border border-leaf-200 rounded-2xl p-4 shadow-xs">
+              <h2 class="text-sm font-bold text-slate-900 mb-3 flex items-center gap-2">
+                <i data-lucide="trending-up" class="w-4 h-4 text-leaf-600"></i> ${t('incoming_referrals')} (${myLeadsToday.length})
+              </h2>
+              ${Object.keys(refByMandal).length ? Object.entries(refByMandal).map(([mandal, villages]) => `
+                <div class="mb-2.5 p-3 rounded-xl bg-leaf-50/70 border border-leaf-100">
+                  <p class="text-xs font-bold text-leaf-900">${esc(mandal)}</p>
+                  ${Object.entries(villages).map(([v, rmps]) => `
+                    <div class="ml-3 mt-1.5 text-xs">
+                      <span class="font-semibold text-slate-700">↳ ${esc(v)}:</span>
+                      ${Object.entries(rmps).map(([r, cnt]) => `<span class="inline-block ml-1.5 px-2 py-0.5 rounded-full bg-white border border-leaf-200 text-[11px] font-semibold text-leaf-800">${esc(r)} (${cnt})</span>`).join('')}
+                    </div>
+                  `).join('')}
+                </div>
+              `).join('') : '<p class="text-xs text-slate-500">No referrals logged today yet.</p>'}
+            </div>
+
+            <!-- Section 2: Today's Coverage Checklist -->
+            <div class="bg-white border border-leaf-200 rounded-2xl p-4 shadow-xs">
+              <div class="flex items-center justify-between mb-3">
+                <h2 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                  <i data-lucide="check-square" class="w-4 h-4 text-leaf-600"></i> ${t('coverage_checklist')}
+                </h2>
+                <span class="px-2.5 py-0.5 rounded-full bg-leaf-100 text-leaf-800 text-[11px] font-bold">${esc(targetMandal || 'No Mandal Set')}</span>
+              </div>
+              <div class="space-y-2">
+                ${mandalAgents.length ? mandalAgents.map(a => {
+                  const done = coveredIds.has(a.id);
+                  return `
+                    <div class="flex items-center justify-between p-3 rounded-xl border ${done ? 'bg-leaf-50 border-leaf-300' : 'bg-rose-50/50 border-rose-200'}">
+                      <div>
+                        <p class="text-xs font-bold text-slate-800">${esc(a.name)} <span class="text-[10px] font-mono text-slate-500">(${a.uniqueId})</span></p>
+                        <p class="text-[11px] text-slate-500">${esc(a.village)} • ${esc(a.category)}</p>
+                      </div>
+                      <span class="px-2.5 py-1 rounded-full text-[10px] font-bold ${done ? 'bg-leaf-600 text-white' : 'bg-rose-100 text-rose-700'}">
+                        ${done ? 'Covered ✓' : 'Pending'}
+                      </span>
+                    </div>
+                  `;
+                }).join('') : '<p class="text-xs text-slate-500">No RMPs registered in this mandal yet.</p>'}
+              </div>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      // ADMIN / MANAGEMENT / SUPERVISOR HOME
+      const pros = filterBranch(DB.users.filter(u => u.role === 'pro' && u.status !== 'Resigned'));
+      const onDuty = [];
+      const onLeave = [];
+      pros.forEach(p => {
+        const visits = DB.visits.filter(v => v.proId === p.id && v.dateStr === tDate).sort((a,b) => new Date(a.timestamp) - new Date(b.timestamp));
+        const override = DB.attendanceOverrides[`${p.id}_${tDate}`];
+        if (override === 'Leave' || override === 'Long Leave' || override === 'Absent' || (!visits.length && override !== 'Present')) {
+          onLeave.push({ pro: p, status: override || 'Absent', visits });
+        } else {
+          onDuty.push({ pro: p, status: override || 'Present', visits });
+        }
+      });
+
+      mc.innerHTML = `
+        <div class="space-y-4 animate-fade">
+          <!-- Broadcast Composer (Admin / Management) -->
+          ${user.role !== 'supervisor' ? `
+            <div class="bg-white border border-leaf-200 rounded-2xl p-4 shadow-xs flex flex-col sm:flex-row gap-2.5">
+              <input id="bc-input" type="text" placeholder="Send broadcast announcement to PROs & Supervisors..."
+                class="flex-1 px-3.5 py-2 bg-leaf-50/50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-leaf-600" />
+              <button onclick="sendBroadcast()" class="px-4 py-2 rounded-xl bg-leaf-600 hover:bg-leaf-700 text-white text-xs font-bold flex items-center justify-center gap-1.5">
+                <i data-lucide="send" class="w-3.5 h-3.5"></i> Broadcast
+              </button>
+            </div>
+          ` : ''}
+
+          <!-- On Duty / On Leave Tabs -->
+          <div class="bg-white border border-leaf-200 rounded-2xl p-4 shadow-xs">
+            <div class="flex items-center gap-2 mb-4 border-b border-slate-100 pb-3">
+              <button id="tab-onduty" onclick="toggleDutyList('duty')" class="px-4 py-2 rounded-xl text-xs font-bold bg-leaf-600 text-white">
+                ${t('on_duty')} (${onDuty.length})
+              </button>
+              <button id="tab-onleave" onclick="toggleDutyList('leave')" class="px-4 py-2 rounded-xl text-xs font-bold bg-leaf-50 text-slate-600">
+                ${t('on_leave')} (${onLeave.length})
+              </button>
+            </div>
+
+            <div id="duty-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              ${onDuty.length ? onDuty.map(({ pro, visits }) => {
+                const route = DB.routes.find(r => r.id === pro.routeId);
+                const last = visits[visits.length - 1];
+                return `
+                  <div onclick="openProRouteMap('${pro.id}')" class="cursor-pointer p-4 rounded-2xl border border-leaf-200 bg-leaf-50/40 hover:border-leaf-500 transition">
+                    <div class="flex items-center gap-3">
+                      <div class="w-10 h-10 rounded-full bg-leaf-600 text-white font-bold flex items-center justify-center overflow-hidden shrink-0">
+                        ${pro.avatar ? `<img src="${pro.avatar}" class="w-full h-full object-cover" />` : esc(pro.name[0])}
+                      </div>
+                      <div class="min-w-0 flex-1">
+                        <p class="text-sm font-bold text-slate-900 truncate">${esc(pro.name)}</p>
+                        <p class="text-[11px] text-leaf-700 font-semibold truncate">${esc(route?.name || 'No Route')}</p>
+                      </div>
+                      <span class="px-2 py-0.5 rounded-full bg-leaf-600 text-white text-[10px] font-bold">${visits.length} Visits</span>
+                    </div>
+                    <div class="mt-3 pt-2.5 border-t border-leaf-100 flex justify-between text-[11px] text-slate-600">
+                      <span>Punch-in: <b>${visits[0] ? fmtTime(visits[0].timestamp) : '--'}</b></span>
+                      <span class="truncate max-w-[140px]">Last: <b>${esc(last?.village || 'N/A')}</b></span>
+                    </div>
+                  </div>
+                `;
+              }).join('') : '<p class="text-xs text-slate-500 col-span-full">No PROs on duty yet today.</p>'}
+            </div>
+
+            <div id="leave-list" class="hidden grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              ${onLeave.length ? onLeave.map(({ pro, status }) => `
+                <div class="p-4 rounded-2xl border border-rose-200 bg-rose-50/40 flex items-center justify-between">
+                  <div>
+                    <p class="text-sm font-bold text-slate-900">${esc(pro.name)}</p>
+                    <p class="text-[11px] text-rose-700 font-semibold">${esc(status)}</p>
+                  </div>
+                  ${user.role !== 'supervisor' ? `
+                    <select onchange="overrideAttendance('${pro.id}','${tDate}',this.value)" class="text-xs bg-white border border-slate-200 rounded-lg px-2 py-1">
+                      <option value="">Override...</option>
+                      <option value="Present">Mark Present</option>
+                      <option value="Leave">Leave</option>
+                      <option value="Long Leave">Long Leave</option>
+                      <option value="Paid Off">Paid Off</option>
+                    </select>
+                  ` : ''}
+                </div>
+              `).join('') : '<p class="text-xs text-slate-500 col-span-full">All PROs are on duty!</p>'}
+            </div>
+          </div>
+
+          <!-- Live PRO Route Map Container -->
+          <div id="pro-map-card" class="hidden bg-white border border-leaf-200 rounded-2xl p-4 shadow-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div>
+                <h3 id="pro-map-title" class="text-sm font-bold text-slate-900">PRO Daily Route Map</h3>
+                <p id="pro-map-metrics" class="text-xs text-slate-600 mt-0.5"></p>
+              </div>
+              <div class="flex items-center gap-2 text-[11px]">
+                <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-leaf-600"></span> Covered</span>
+                <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full border-2 border-rose-600 bg-rose-50"></span> Pending</span>
+                <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-slate-900"></span> Home</span>
+              </div>
+            </div>
+            <div id="home-leaflet-map" class="w-full h-80 sm:h-96 rounded-xl border border-slate-200"></div>
+          </div>
+        </div>
+      `;
+    }
+
+    window.toggleDutyList = (which) => {
+      document.getElementById('duty-list').classList.toggle('hidden', which !== 'duty');
+      document.getElementById('leave-list').classList.toggle('hidden', which !== 'leave');
+      document.getElementById('tab-onduty').className = which === 'duty' ? 'px-4 py-2 rounded-xl text-xs font-bold bg-leaf-600 text-white' : 'px-4 py-2 rounded-xl text-xs font-bold bg-leaf-50 text-slate-600';
+      document.getElementById('tab-onleave').className = which === 'leave' ? 'px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 text-white' : 'px-4 py-2 rounded-xl text-xs font-bold bg-leaf-50 text-slate-600';
+    };
+
+    window.sendBroadcast = async () => {
+      const inp = document.getElementById('bc-input');
+      if (!inp.value.trim()) return;
+      DB.broadcasts.unshift({ id: 'bc_' + Date.now(), text: inp.value.trim(), by: currentUser().name, timestamp: new Date().toISOString() });
+      await saveDB();
+      document.getElementById('broadcast-banner-text').textContent = `${inp.value.trim()} — ${currentUser().name}`;
+      document.getElementById('broadcast-banner').classList.remove('hidden');
+      inp.value = '';
+      toast('Broadcast sent!');
+    };
+
+    window.overrideAttendance = async (proId, dateStr, val) => {
+      if (!val) return;
+      DB.attendanceOverrides[`${proId}_${dateStr}`] = val;
+      await saveDB();
+      toast(`Attendance updated to ${val}`);
+      renderHome();
+    };
+
+    window.openProRouteMap = (proId) => {
+      const pro = DB.users.find(u => u.id === proId);
+      if (!pro) return;
+      const tDate = todayStr();
+      const visits = DB.visits.filter(v => v.proId === proId && v.dateStr === tDate).sort((a,b) => new Date(a.timestamp) - new Date(b.timestamp));
+      const tt = DB.timetable.find(x => x.proId === proId && x.dateStr === tDate);
+      const mandal = tt?.mandal || DB.routes.find(r => r.id === pro.routeId)?.mandals[0] || '';
+      const allMandalAgents = DB.agents.filter(a => a.mandal === mandal);
+      const coveredIds = new Set(visits.map(v => v.agentId));
+
+      // Compute Commute vs Field KMs
+      let fieldKm = 0;
+      for (let i = 1; i < visits.length; i++) fieldKm += haversineKm(visits[i-1].lat, visits[i-1].lng, visits[i].lat, visits[i].lng);
+      const commuteOut = visits.length ? haversineKm(pro.homeLat, pro.homeLng, visits[0].lat, visits[0].lng) : 0;
+      const commuteBack = visits.length ? haversineKm(visits[visits.length-1].lat, visits[visits.length-1].lng, pro.homeLat, pro.homeLng) : 0;
+      const commuteKm = commuteOut + commuteBack;
+      const fieldMins = visits.length > 1 ? Math.round((new Date(visits[visits.length-1].timestamp) - new Date(visits[0].timestamp)) / 60000) : 0;
+
+      document.getElementById('pro-map-card').classList.remove('hidden');
+      document.getElementById('pro-map-title').textContent = `${pro.name} — ${mandal || 'Route Map'} (${tDate})`;
+      document.getElementById('pro-map-metrics').innerHTML = `Field: <b>${fieldKm.toFixed(1)} km</b> (${fieldMins}m) &nbsp;|&nbsp; Home Commute: <b>${commuteKm.toFixed(1)} km</b> &nbsp;|&nbsp; Covered: <b>${coveredIds.size}/${allMandalAgents.length}</b>`;
+
+      if (activeMap) { activeMap.remove(); activeMap = null; }
+      const map = L.map('home-leaflet-map');
+      activeMap = map;
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' }).addTo(map);
+
+      const bounds = [];
+      if (pro.homeLat && pro.homeLng) {
+        const hIcon = L.divIcon({ className: 'marker-home', html: 'H', iconSize: [26,26], iconAnchor: [13,13] });
+        L.marker([pro.homeLat, pro.homeLng], { icon: hIcon }).addTo(map).bindPopup(`<b>Home Location</b><br>${esc(pro.name)}`);
+        bounds.push([pro.homeLat, pro.homeLng]);
+      }
+
+      const path = [];
+      visits.forEach((v, idx) => {
+        const leadsCount = DB.leads.filter(l => l.agentId === v.agentId && l.dateStr === tDate).length;
+        const icon = L.divIcon({ className: 'marker-covered', html: `${idx+1}${leadsCount ? `★${leadsCount}` : ''}`, iconSize: [30,30], iconAnchor: [15,15] });
+        L.marker([v.lat, v.lng], { icon }).addTo(map).bindPopup(`<b>#${idx+1} ${esc(v.agentName)}</b><br>${fmtTime(v.timestamp)}<br>Referrals Today: ${leadsCount}`);
+        path.push([v.lat, v.lng]);
+        bounds.push([v.lat, v.lng]);
+      });
+
+      allMandalAgents.filter(a => !coveredIds.has(a.id)).forEach(a => {
+        const icon = L.divIcon({ className: 'marker-pending', html: '!', iconSize: [26,26], iconAnchor: [13,13] });
+        L.marker([a.lat, a.lng], { icon }).addTo(map).bindPopup(`<b>Pending: ${esc(a.name)}</b><br>${esc(a.village)}`);
+        bounds.push([a.lat, a.lng]);
+      });
+
+      if (path.length > 1) L.polyline(path, { color: '#16a34a', weight: 3.5, dashArray: '6,6' }).addTo(map);
+      if (bounds.length) map.fitBounds(L.latLngBounds(bounds), { padding: [35, 35] });
+      else map.setView([16.5, 80.6], 9);
+    };
+
+    // =========================================================================
+    // MODULE 2: DIRECTORY, REFERRAL AGENT CARD & MODIFICATIONS LOG
+    // =========================================================================
+    let dirSubTab = 'list';
+    let dirSearch = { q: '', district: '', mandal: '', village: '' };
+
+    function renderDirectory() {
+      const mc = document.getElementById('main-content');
+      const agents = filterBranch(DB.agents);
+
+      const filtered = agents.filter(a => {
+        const q = dirSearch.q.toLowerCase();
+        const matchQ = !q || [a.uniqueId, a.name, a.phone, a.village, a.mandal, a.district, a.category].some(f => String(f||'').toLowerCase().includes(q));
+        const matchD = !dirSearch.district || a.district.toLowerCase().includes(dirSearch.district.toLowerCase());
+        const matchM = !dirSearch.mandal || a.mandal.toLowerCase().includes(dirSearch.mandal.toLowerCase());
+        const matchV = !dirSearch.village || a.village.toLowerCase().includes(dirSearch.village.toLowerCase());
+        return matchQ && matchD && matchM && matchV;
+      });
+
+      // Group hierarchically: District -> Mandal -> Village
+      const tree = {};
+      filtered.forEach(a => {
+        tree[a.district] = tree[a.district] || {};
+        tree[a.district][a.mandal] = tree[a.district][a.mandal] || {};
+        tree[a.district][a.mandal][a.village] = tree[a.district][a.mandal][a.village] || [];
+        tree[a.district][a.mandal][a.village].push(a);
+      });
+
+      mc.innerHTML = `
+        <div class="space-y-4 animate-fade">
+          <div class="bg-white border border-leaf-200 rounded-2xl p-4 shadow-xs flex flex-wrap items-center justify-between gap-3">
+            <div class="flex gap-2">
+              <button onclick="setDirSubTab('list')" class="px-3.5 py-2 rounded-xl text-xs font-bold ${dirSubTab==='list' ? 'bg-leaf-600 text-white' : 'bg-leaf-50 text-slate-600'}">Directory (${agents.length})</button>
+              <button onclick="setDirSubTab('mods')" class="px-3.5 py-2 rounded-xl text-xs font-bold ${dirSubTab==='mods' ? 'bg-leaf-600 text-white' : 'bg-leaf-50 text-slate-600'}">${t('modifications_log')}</button>
+            </div>
+            <button onclick="openAgentModal()" class="px-4 py-2 rounded-xl bg-leaf-600 hover:bg-leaf-700 text-white text-xs font-bold flex items-center gap-1.5">
+              <i data-lucide="plus" class="w-4 h-4"></i> ${t('add_agent')}
+            </button>
+          </div>
+
+          ${dirSubTab === 'list' ? `
+            <!-- Progressive Multi-Field Search -->
+            <div class="bg-white border border-leaf-200 rounded-2xl p-3.5 shadow-xs grid grid-cols-1 sm:grid-cols-4 gap-2">
+              <input value="${esc(dirSearch.q)}" oninput="updateDirSearch('q',this.value)" placeholder="${t('search_placeholder')}"
+                class="px-3 py-2 bg-leaf-50/50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-leaf-600" />
+              <input value="${esc(dirSearch.district)}" oninput="updateDirSearch('district',this.value)" placeholder="Filter District..."
+                class="px-3 py-2 bg-leaf-50/50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-leaf-600" />
+              <input value="${esc(dirSearch.mandal)}" oninput="updateDirSearch('mandal',this.value)" placeholder="Filter Mandal..."
+                class="px-3 py-2 bg-leaf-50/50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-leaf-600" />
+              <input value="${esc(dirSearch.village)}" oninput="updateDirSearch('village',this.value)" placeholder="Filter Village..."
+                class="px-3 py-2 bg-leaf-50/50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-leaf-600" />
+            </div>
+
+            <!-- Hierarchical Tree -->
+            <div class="space-y-3">
+              ${Object.keys(tree).length ? Object.entries(tree).map(([dist, mandals]) => `
+                <div class="bg-white border border-leaf-200 rounded-2xl p-4 shadow-xs">
+                  <h3 class="text-xs font-extrabold uppercase tracking-wider text-leaf-800 mb-2.5">District: ${esc(dist)}</h3>
+                  ${Object.entries(mandals).map(([m, villages]) => `
+                    <div class="mb-3 pl-3 border-l-2 border-leaf-200">
+                      <p class="text-xs font-bold text-slate-700 mb-2">Mandal: ${esc(m)}</p>
+                      ${Object.entries(villages).map(([v, list]) => `
+                        <div class="mb-2 pl-3">
+                          <p class="text-[11px] font-semibold text-slate-500 mb-1.5">Village: ${esc(v)}</p>
+                          <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                            ${list.map(a => `
+                              <div class="p-3 rounded-xl bg-leaf-50/50 border border-leaf-200 flex items-center justify-between gap-2">
+                                <div onclick="openAgentDetail('${a.id}')" class="cursor-pointer min-w-0 flex-1">
+                                  <div class="flex items-center gap-1.5 flex-wrap">
+                                    <span class="text-xs font-bold text-slate-900">${esc(a.name)}</span>
+                                    <span class="px-1.5 py-0.5 rounded bg-white border border-leaf-200 text-[10px] font-mono text-leaf-800">${a.uniqueId}</span>
+                                    <span class="px-1.5 py-0.5 rounded bg-leaf-100 text-leaf-800 text-[10px] font-semibold">${esc(a.category)}</span>
+                                  </div>
+                                  <p class="text-[11px] text-slate-500 mt-0.5">${esc(a.phone)} • ${esc(a.association || 'No Assoc')}</p>
+                                </div>
+                                <div class="flex items-center gap-1 shrink-0">
+                                  <a href="tel:${esc(a.phone)}" class="p-2 rounded-lg bg-white border border-slate-200 text-leaf-700 hover:bg-leaf-100"><i data-lucide="phone" class="w-3.5 h-3.5"></i></a>
+                                  <a href="sms:${esc(a.phone)}" class="p-2 rounded-lg bg-white border border-slate-200 text-slate-600 hover:bg-leaf-100"><i data-lucide="message-square" class="w-3.5 h-3.5"></i></a>
+                                  <a href="https://wa.me/91${esc(a.phone)}" target="_blank" class="p-2 rounded-lg bg-[#25D366] text-white"><i data-lucide="message-circle" class="w-3.5 h-3.5"></i></a>
+                                </div>
+                              </div>
+                            `).join('')}
+                          </div>
+                        </div>
+                      `).join('')}
+                    </div>
+                  `).join('')}
+                </div>
+              `).join('') : '<div class="bg-white border border-leaf-200 rounded-2xl p-8 text-center text-xs text-slate-500">No matching referral agents found.</div>'}
+            </div>
+          ` : `
+            <!-- Modifications Log -->
+            <div class="bg-white border border-leaf-200 rounded-2xl p-4 shadow-xs space-y-2">
+              <h3 class="text-sm font-bold text-slate-900 mb-2">${t('modifications_log')}</h3>
+              ${DB.modifications.map(m => `
+                <div class="p-3 rounded-xl bg-leaf-50/50 border border-leaf-100 flex items-center justify-between text-xs">
+                  <div>
+                    <span class="font-bold text-leaf-800">[${esc(m.entityType)} ${esc(m.entityId)}]</span>
+                    <span class="text-slate-700 ml-1">${esc(m.summary)}</span>
+                  </div>
+                  <span class="text-[11px] text-slate-500 shrink-0">${esc(m.byName)} • ${fmtDateTime(m.timestamp)}</span>
+                </div>
+              `).join('')}
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    window.setDirSubTab = (st) => { dirSubTab = st; renderDirectory(); lucide.createIcons(); };
+    window.updateDirSearch = (k, v) => { dirSearch[k] = v; renderDirectory(); lucide.createIcons(); };
+
+    window.openAgentDetail = (agentId) => {
+      const a = DB.agents.find(x => x.id === agentId);
+      if (!a) return;
+      const role = currentUser().role;
+      const visits = DB.visits.filter(v => v.agentId === a.id).sort((x,y) => new Date(y.timestamp) - new Date(x.timestamp));
+      const leads = DB.leads.filter(l => l.agentId === a.id);
+
+      let ratingHtml = '';
+      if (role === 'super_admin' || role === 'management') {
+        ratingHtml = `<div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-800">Importance Rating: ${'★'.repeat(a.rating)}${'☆'.repeat(5-a.rating)} (${a.rating}/5)</div>`;
+      } else if (role === 'supervisor') {
+        ratingHtml = `
+          <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-xs">
+            <span class="font-semibold text-slate-600">Privacy Importance Rating:</span>
+            <button onclick="this.nextElementSibling.classList.toggle('hidden')" class="px-2 py-1 rounded bg-slate-200 text-[10px] font-bold">Show / Hide</button>
+            <span class="hidden font-bold text-amber-700">${'★'.repeat(a.rating)} (${a.rating}/5)</span>
+          </div>`;
+      }
+
+      openModal(`${a.name} (${a.uniqueId})`, `
+        <div class="space-y-3 text-xs">
+          <div class="grid grid-cols-2 gap-2 bg-leaf-50 p-3 rounded-xl border border-leaf-100">
+            <div><span class="text-slate-500">Category:</span> <b>${esc(a.category)}</b></div>
+            <div><span class="text-slate-500">Phone:</span> <b>${esc(a.phone)}</b></div>
+            <div><span class="text-slate-500">Location:</span> <b>${esc(a.village)}, ${esc(a.mandal)}, ${esc(a.district)}</b></div>
+            <div><span class="text-slate-500">Association:</span> <b>${esc(a.association || '--')}</b></div>
+          </div>
+          ${ratingHtml}
+          <div class="flex gap-2">
+            <a href="${esc(a.mapsLink)}" target="_blank" class="flex-1 py-2 rounded-xl bg-leaf-600 text-white text-center font-bold">Open Google Maps</a>
+            <button onclick="openAgentModal('${a.id}')" class="px-4 py-2 rounded-xl border border-slate-200 font-bold">Edit Card</button>
+          </div>
+          <div>
+            <h4 class="font-bold text-slate-800 mb-1.5">Immutable Visit History (${visits.length} Visits)</h4>
+            <div class="space-y-1.5 max-h-40 overflow-y-auto">
+              ${visits.length ? visits.map(v => `
+                <div class="p-2 rounded-lg bg-slate-50 border flex justify-between items-center">
+                  <span><b>${esc(v.proName)}</b></span>
+                  <span class="text-[10px] text-slate-500">${fmtDateTime(v.timestamp)}</span>
+                </div>
+              `).join('') : '<p class="text-slate-400">No visits recorded yet.</p>'}
+            </div>
+          </div>
+          <div>
+            <h4 class="font-bold text-slate-800 mb-1.5">Referred Patients (${leads.length})</h4>
+            <div class="space-y-1.5 max-h-32 overflow-y-auto">
+              ${leads.length ? leads.map(l => `
+                <div class="p-2 rounded-lg bg-leaf-50/50 border flex justify-between">
+                  <span><b>${esc(l.patientName)}</b> (${l.caseType})</span>
+                  <span class="font-mono text-[10px]">${esc(l.pid || 'Pending PID')}</span>
+                </div>
+              `).join('') : '<p class="text-slate-400">No patient referrals yet.</p>'}
+            </div>
+          </div>
+        </div>
+      `);
+    };
+
+    window.openAgentModal = (editId = '') => {
+      const a = editId ? DB.agents.find(x => x.id === editId) : null;
+      openModal(a ? `Edit ${a.uniqueId}` : t('add_agent'), `
+        <form id="agent-form" class="space-y-3 text-xs">
+          <input type="hidden" id="ag-id" value="${esc(editId)}" />
+          <div class="p-2.5 rounded-xl bg-leaf-50 border border-leaf-200 flex items-center justify-between gap-2">
+            <span class="font-semibold text-leaf-800">GPS Auto-Fill (District/Mandal/Village)</span>
+            <div class="flex gap-1.5">
+              <button type="button" onclick="fetchAgentGPS()" class="px-2.5 py-1.5 rounded-lg bg-leaf-600 text-white font-bold">Fetch GPS</button>
+              <button type="button" onclick="simAgentGPS()" class="px-2.5 py-1.5 rounded-lg bg-amber-100 text-amber-800 font-bold">Simulate</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div><label class="font-semibold">1. District *</label><input id="ag-dist" required value="${esc(a?.district||'')}" class="w-full mt-1 px-3 py-2 border rounded-xl" /></div>
+            <div><label class="font-semibold">2. Mandal *</label><input id="ag-mandal" required value="${esc(a?.mandal||'')}" class="w-full mt-1 px-3 py-2 border rounded-xl" /></div>
+            <div><label class="font-semibold">3. Village *</label><input id="ag-village" required value="${esc(a?.village||'')}" class="w-full mt-1 px-3 py-2 border rounded-xl" /></div>
+            <div><label class="font-semibold">Category *</label>
+              <select id="ag-cat" class="w-full mt-1 px-3 py-2 border rounded-xl">
+                ${DB.categories.map(c => `<option value="${esc(c)}" ${a?.category===c?'selected':''}>${esc(c)}</option>`).join('')}
+              </select>
+            </div>
+            <div><label class="font-semibold">4. Person Name *</label><input id="ag-name" required value="${esc(a?.name||'')}" class="w-full mt-1 px-3 py-2 border rounded-xl" /></div>
+            <div><label class="font-semibold">5. Phone Number *</label><input id="ag-phone" required value="${esc(a?.phone||'')}" class="w-full mt-1 px-3 py-2 border rounded-xl" /></div>
+          </div>
+          <div><label class="font-semibold">6. Google Maps Link *</label><input id="ag-maps" required value="${esc(a?.mapsLink||'')}" placeholder="Click Fetch GPS or paste link" class="w-full mt-1 px-3 py-2 border rounded-xl" /></div>
+          <input type="hidden" id="ag-lat" value="${a?.lat||16.0235}" />
+          <input type="hidden" id="ag-lng" value="${a?.lng||80.9225}" />
+          <div class="grid grid-cols-2 gap-2.5">
+            <div><label class="font-semibold">7. Street Name</label><input id="ag-street" value="${esc(a?.street||'')}" class="w-full mt-1 px-3 py-2 border rounded-xl" /></div>
+            <div><label class="font-semibold">8. Area Name</label><input id="ag-area" value="${esc(a?.area||'')}" class="w-full mt-1 px-3 py-2 border rounded-xl" /></div>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div><label class="font-semibold">9. Association</label><input id="ag-assoc" value="${esc(a?.association||'')}" class="w-full mt-1 px-3 py-2 border rounded-xl" /></div>
+            <div><label class="font-semibold">10. Importance (1-5 ★)</label>
+              <select id="ag-rating" class="w-full mt-1 px-3 py-2 border rounded-xl">
+                ${[1,2,3,4,5].map(n => `<option value="${n}" ${(a?.rating||3)==n?'selected':''}>${'★'.repeat(n)} (${n})</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-leaf-600 text-white font-bold">Save Referral Agent Card</button>
+        </form>
+      `);
+
+      document.getElementById('agent-form').onsubmit = async (e) => {
+        e.preventDefault();
+        const id = document.getElementById('ag-id').value;
+        const payload = {
+          branchId: session.branchId === 'ALL' ? (DB.branches[0]?.id || 'br_main') : session.branchId,
+          district: document.getElementById('ag-dist').value.trim(),
+          mandal: document.getElementById('ag-mandal').value.trim(),
+          village: document.getElementById('ag-village').value.trim(),
+          category: document.getElementById('ag-cat').value,
+          name: document.getElementById('ag-name').value.trim(),
+          phone: document.getElementById('ag-phone').value.trim(),
+          mapsLink: document.getElementById('ag-maps').value.trim(),
+          lat: parseFloat(document.getElementById('ag-lat').value) || 16.0235,
+          lng: parseFloat(document.getElementById('ag-lng').value) || 80.9225,
+          street: document.getElementById('ag-street').value.trim(),
+          area: document.getElementById('ag-area').value.trim(),
+          association: document.getElementById('ag-assoc').value.trim(),
+          rating: parseInt(document.getElementById('ag-rating').value) || 3
+        };
+        if (id) {
+          const idx = DB.agents.findIndex(x => x.id === id);
+          if (idx > -1) {
+            DB.agents[idx] = { ...DB.agents[idx], ...payload };
+            DB.modifications.unshift({ id: 'mod_' + Date.now(), entityType: 'Agent', entityId: DB.agents[idx].uniqueId, byName: currentUser().name, timestamp: new Date().toISOString(), summary: `Modified contact details for ${payload.name}` });
+          }
+        } else {
+          const nextNum = 1001 + DB.agents.length;
+          DB.agents.push({ id: 'ag_' + Date.now(), uniqueId: `RMP-${nextNum}`, createdAt: new Date().toISOString(), ...payload });
+        }
+        await saveDB();
+        closeModal();
+        toast(id ? 'Contact card updated!' : 'Referral Agent created!');
+        renderActiveTab();
+      };
+    };
+
+    window.fetchAgentGPS = () => {
+      if (!navigator.geolocation) return simAgentGPS();
+      navigator.geolocation.getCurrentPosition(async pos => {
+        const { latitude: lat, longitude: lng } = pos.coords;
+        document.getElementById('ag-lat').value = lat.toFixed(6);
+        document.getElementById('ag-lng').value = lng.toFixed(6);
+        document.getElementById('ag-maps').value = `https://www.google.com/maps?q=${lat.toFixed(6)},${lng.toFixed(6)}`;
+        try {
+          const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`);
+          const d = await r.json();
+          const a = d.address || {};
+          if (a.state_district || a.county) document.getElementById('ag-dist').value = a.state_district || a.county;
+          if (a.suburb || a.town || a.city) document.getElementById('ag-mandal').value = a.town || a.suburb || a.city;
+          if (a.village || a.hamlet) document.getElementById('ag-village').value = a.village || a.hamlet;
+        } catch {}
+        toast('GPS & Location autofilled!');
+      }, () => simAgentGPS());
+    };
+
+    window.simAgentGPS = () => {
+      const lat = (16.02 + Math.random()*0.08).toFixed(6);
+      const lng = (80.90 + Math.random()*0.08).toFixed(6);
+      document.getElementById('ag-lat').value = lat;
+      document.getElementById('ag-lng').value = lng;
+      document.getElementById('ag-maps').value = `https://www.google.com/maps?q=${lat},${lng}`;
+      if (!document.getElementById('ag-dist').value) document.getElementById('ag-dist').value = 'Krishna';
+      if (!document.getElementById('ag-mandal').value) document.getElementById('ag-mandal').value = 'Avanigadda - 1';
+      if (!document.getElementById('ag-village').value) document.getElementById('ag-village').value = 'Koduru';
+      toast('Simulated GPS autofilled!', 'info');
+    };
+
+    // =========================================================================
+    // MODULE 3: GEO-STAMPED QR CAMERA & ATTENDANCE
+    // =========================================================================
+    let camSelectedAgentId = '';
+    let lastStampedUrl = '';
+
+    function renderCameraTab() {
+      const mc = document.getElementById('main-content');
+      const agents = filterBranch(DB.agents);
+
+      mc.innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 animate-fade">
+          <div class="lg:col-span-6 bg-white border border-leaf-200 rounded-2xl p-5 shadow-xs space-y-4">
+            <h2 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <i data-lucide="camera" class="w-4 h-4 text-leaf-600"></i> ${t('capture_visit')}
+            </h2>
+
+            <!-- Gate: Select Contact Card First -->
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1.5">Step 1: ${t('select_agent_first')} *</label>
+              <div class="flex gap-2">
+                <select id="cam-agent-sel" onchange="camSelectedAgentId=this.value; renderCameraTab();"
+                  class="flex-1 px-3 py-2.5 bg-leaf-50/50 border border-leaf-200 rounded-xl text-xs font-semibold">
+                  <option value="">-- Choose Referral Agent --</option>
+                  ${agents.map(a => `<option value="${a.id}" ${camSelectedAgentId===a.id?'selected':''}>${a.uniqueId} — ${esc(a.name)} (${esc(a.village)})</option>`).join('')}
+                </select>
+                <button type="button" onclick="openAgentModal()" class="px-3 py-2 rounded-xl bg-leaf-100 text-leaf-800 text-xs font-bold shrink-0">+ New</button>
+              </div>
+            </div>
+
+            <!-- Camera Controls (Locked until agent selected) -->
+            <div class="${camSelectedAgentId ? '' : 'opacity-45 pointer-events-none'} space-y-2.5 pt-2 border-t border-slate-100">
+              <label class="block text-xs font-bold text-slate-700">Step 2: Capture Geo-Stamped QR Photo</label>
+              <input id="cam-file" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleCamFile(event)" />
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" onclick="document.getElementById('cam-file').click()" class="py-3 rounded-xl bg-leaf-600 hover:bg-leaf-700 text-white text-xs font-bold flex items-center justify-center gap-1.5">
+                  <i data-lucide="camera" class="w-4 h-4"></i> Camera / Upload
+                </button>
+                <button type="button" onclick="openWebRTC()" class="py-3 rounded-xl bg-white border border-leaf-300 text-leaf-800 text-xs font-bold flex items-center justify-center gap-1.5">
+                  <i data-lucide="video" class="w-4 h-4"></i> Live Cam
+                </button>
+              </div>
+              <button type="button" onclick="generateDemoVisitPhoto()" class="w-full py-2.5 rounded-xl bg-leaf-50 border border-dashed border-leaf-300 text-leaf-800 text-xs font-semibold">
+                ✨ Generate Demo Field Photo (Desktop Test)
+              </button>
+            </div>
+          </div>
+
+          <!-- Preview & Share -->
+          <div class="lg:col-span-6 bg-white border border-leaf-200 rounded-2xl p-5 shadow-xs space-y-3">
+            <h3 class="text-sm font-bold text-slate-900">Geo-Stamped Watermark & QR Preview</h3>
+            ${lastStampedUrl ? `
+              <img src="${lastStampedUrl}" class="w-full rounded-xl border border-slate-200" />
+              <div class="grid grid-cols-2 gap-2">
+                <button onclick="downloadStamped()" class="py-2.5 rounded-xl bg-leaf-600 text-white text-xs font-bold">Download to Gallery</button>
+                <button onclick="shareRouteWhatsApp()" class="py-2.5 rounded-xl bg-[#25D366] text-white text-xs font-bold">Share to Route WhatsApp</button>
+              </div>
+            ` : `<div class="h-56 rounded-xl bg-leaf-50/50 border border-dashed border-leaf-200 flex items-center justify-center text-xs text-slate-400 text-center p-6">Select a Referral Agent and capture a photo. Full contact card details & Google Maps link will be encoded into the QR code.</div>`}
+          </div>
+        </div>
+      `;
+    }
+
+    window.handleCamFile = (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = ev => { const img = new Image(); img.onload = () => stampAndSaveVisit(img); img.src = ev.target.result; };
+      r.readAsDataURL(f);
+    };
+
+    window.openWebRTC = async () => {
+      try {
+        webrtcStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        document.getElementById('webrtc-video').srcObject = webrtcStream;
+        document.getElementById('camera-modal').classList.remove('hidden');
+      } catch { toast('Camera unavailable. Use Upload or Demo Photo.', 'error'); }
+    };
+    window.closeWebRTC = () => {
+      if (webrtcStream) webrtcStream.getTracks().forEach(t => t.stop());
+      document.getElementById('camera-modal').classList.add('hidden');
+    };
+    window.snapWebRTC = () => {
+      const v = document.getElementById('webrtc-video');
+      const c = document.createElement('canvas'); c.width = v.videoWidth||800; c.height = v.videoHeight||600;
+      c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+      closeWebRTC();
+      const img = new Image(); img.onload = () => stampAndSaveVisit(img); img.src = c.toDataURL('image/jpeg', 0.9);
+    };
+
+    window.generateDemoVisitPhoto = () => {
+      const a = DB.agents.find(x => x.id === camSelectedAgentId);
+      if (!a) return;
+      const c = document.createElement('canvas'); c.width = 800; c.height = 600;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#dcfce7'; ctx.fillRect(0,0,800,600);
+      ctx.fillStyle = '#15803d'; ctx.fillRect(100,120,600,90);
+      ctx.fillStyle = '#ffffff'; ctx.font = 'bold 28px Inter, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(a.name.toUpperCase(), 400, 175);
+      ctx.fillStyle = '#334155'; ctx.font = '18px Inter, sans-serif';
+      ctx.fillText(`${a.category} • ${a.village}, ${a.mandal}`, 400, 260);
+      const img = new Image(); img.onload = () => stampAndSaveVisit(img); img.src = c.toDataURL('image/jpeg', 0.9);
+    };
+
+    async function stampAndSaveVisit(img) {
+      const agent = DB.agents.find(x => x.id === camSelectedAgentId);
+      const user = currentUser();
+      if (!agent || !user) return;
+
+      const c = document.getElementById('work-canvas');
+      const ctx = c.getContext('2d');
+      const scale = Math.min(1, 800 / img.width);
+      c.width = Math.round(img.width * scale);
+      c.height = Math.round(img.height * scale);
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+
+      const nowIso = new Date().toISOString();
+      const bh = 140;
+      const by = c.height - bh;
+      ctx.fillStyle = 'rgba(20, 83, 45, 0.90)';
+      ctx.fillRect(0, by, c.width, bh);
+
+      // QR Code encoding full contact card details
+      const qrPayload = `ID:${agent.uniqueId}\nName:${agent.name} (${agent.category})\nPh:${agent.phone}\nLoc:${agent.village},${agent.mandal},${agent.district}\nMap:${agent.mapsLink}`;
+      const qr = new QRious({ value: qrPayload, size: 112, level: 'M', background: '#fff', foreground: '#14532d' });
+      ctx.fillStyle = '#fff'; ctx.fillRect(c.width - 130, by + 10, 120, 120);
+      ctx.drawImage(qr.canvas, c.width - 126, by + 14, 112, 112);
+
+      ctx.fillStyle = '#ffffff'; ctx.font = 'bold 18px Inter, sans-serif'; ctx.textAlign = 'left';
+      ctx.fillText(`${agent.name} (${agent.uniqueId})`, 16, by + 30);
+      ctx.fillStyle = '#bbf7d0'; ctx.font = '600 13px Inter, sans-serif';
+      ctx.fillText(`${agent.category} • ${agent.village}, ${agent.mandal}, ${agent.district}`, 16, by + 54);
+      ctx.fillStyle = '#f8fafc'; ctx.font = '500 12px Inter, sans-serif';
+      ctx.fillText(`PRO: ${user.name}  |  ${fmtDateTime(nowIso)}`, 16, by + 78);
+      ctx.fillStyle = '#cbd5e1'; ctx.font = '500 11px monospace';
+      ctx.fillText(`GPS: ${agent.lat}, ${agent.lng}  |  Ph: ${agent.phone}`, 16, by + 102);
+
+      lastStampedUrl = c.toDataURL('image/jpeg', 0.72);
+      DB.visits.push({
+        id: 'vis_' + Date.now(), branchId: user.branchId, proId: user.id, proName: user.name,
+        agentId: agent.id, agentUniqueId: agent.uniqueId, agentName: agent.name,
+        mandal: agent.mandal, village: agent.village, lat: agent.lat, lng: agent.lng,
+        timestamp: nowIso, dateStr: todayStr(), photo: lastStampedUrl
+      });
+      await saveDB();
+      downloadStamped();
+      toast('Visit logged, Attendance updated & Photo saved to gallery!');
+      renderCameraTab();
+      lucide.createIcons();
+    }
+
+    window.downloadStamped = () => {
+      if (!lastStampedUrl) return;
+      const a = document.createElement('a'); a.href = lastStampedUrl; a.download = `GeoMarketing_Visit_${Date.now()}.jpg`; a.click();
+    };
+    window.shareRouteWhatsApp = () => {
+      const rt = DB.routes.find(r => r.id === currentUser()?.routeId);
+      window.open(rt?.whatsappUrl || 'https://wa.me/', '_blank');
+    };
+
+    // =========================================================================
+    // MODULE 4: PATIENT REFERRALS (LEADS) & PID LIFECYCLE
+    // =========================================================================
+    let leadsFilterDate = todayStr();
+
+    function renderLeadsTab() {
+      const mc = document.getElementById('main-content');
+      const user = currentUser();
+      let leads = filterBranch(DB.leads);
+      if (user.role === 'pro') leads = leads.filter(l => l.proId === user.id);
+      const dayLeads = leadsFilterDate ? leads.filter(l => l.dateStr === leadsFilterDate) : leads;
+
+      // Mandal summary (non-zero only)
+      const byMandal = {};
+      dayLeads.forEach(l => { byMandal[l.mandal] = (byMandal[l.mandal] || 0) + 1; });
+
+      mc.innerHTML = `
+        <div class="space-y-4 animate-fade">
+          <div class="bg-white border border-leaf-200 rounded-2xl p-4 shadow-xs flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+              <input type="date" value="${leadsFilterDate}" onchange="leadsFilterDate=this.value; renderLeadsTab();"
+                class="px-3 py-2 bg-leaf-50 border border-leaf-200 rounded-xl text-xs font-bold" />
+              <button onclick="leadsFilterDate=''; renderLeadsTab();" class="px-3 py-2 rounded-xl bg-slate-100 text-xs font-semibold">All Dates</button>
+            </div>
+            <button onclick="openLeadModal()" class="px-4 py-2 rounded-xl bg-leaf-600 hover:bg-leaf-700 text-white text-xs font-bold flex items-center gap-1.5">
+              <i data-lucide="user-plus" class="w-4 h-4"></i> ${t('add_lead')}
+            </button>
+          </div>
+
+          <!-- Non-Zero Mandal Pills -->
+          ${Object.keys(byMandal).length ? `
+            <div class="flex flex-wrap gap-2">
+              ${Object.entries(byMandal).map(([m, cnt]) => `<span class="px-3 py-1 rounded-full bg-leaf-100 text-leaf-800 text-xs font-bold">${esc(m)}: ${cnt}</span>`).join('')}
+            </div>
+          ` : ''}
+
+          <!-- Lead Cards -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            ${dayLeads.length ? dayLeads.map(l => {
+              const st = getLeadStatus(l);
+              return `
+                <div class="bg-white border ${st.isRetroactive ? 'border-rose-500 ring-2 ring-rose-100' : 'border-leaf-200'} rounded-2xl p-4 shadow-xs space-y-2.5">
+                  <div class="flex items-start justify-between gap-2">
+                    <div>
+                      <h3 class="text-sm font-bold text-slate-900">${esc(l.patientName)} <span class="text-xs font-normal text-slate-500">(${l.age}y / ${l.sex})</span></h3>
+                      <p class="text-[11px] text-slate-500">${esc(l.village)}, ${esc(l.mandal)} • <b>${l.caseType}</b> • ${l.billingType}</p>
+                    </div>
+                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${st.badgeClass}">${st.label}</span>
+                  </div>
+
+                  ${st.isRetroactive ? `<div class="p-2 rounded-lg bg-rose-50 border border-rose-200 text-[11px] font-bold text-rose-700">⚠️ RED FLAG: PID created (${fmtTime(l.pidCreatedAt)}) BEFORE PRO shared referral (${fmtTime(l.sharedAt)})!</div>` : ''}
+                  ${l.isDirectOverride ? `<div class="p-2 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-800"><b>Direct Patient Warning:</b> ${esc(l.directNote || 'Came directly without RMP')} (Original thread: ${esc(l.agentName)} / ${l.agentUniqueId})</div>` : ''}
+
+                  <div class="text-xs bg-leaf-50/60 p-2.5 rounded-xl flex flex-wrap justify-between gap-2">
+                    <span>Ref: <b>${l.isDirectOverride ? 'Direct' : esc(l.agentName)}</b> (${l.agentUniqueId})</span>
+                    <span>PID: <b class="font-mono">${esc(l.pid || 'Awaiting')}</b></span>
+                  </div>
+
+                  <div class="flex flex-wrap gap-2 pt-1">
+                    <button onclick="openLeadModal('${l.id}')" class="px-3 py-1.5 rounded-lg bg-leaf-50 border border-leaf-200 text-leaf-800 text-xs font-bold">Edit / Enter PID</button>
+                    <button onclick="shareLeadWhatsApp('${l.id}')" class="px-3 py-1.5 rounded-lg bg-[#25D366] text-white text-xs font-bold">WhatsApp Share</button>
+                    ${!l.isDirectOverride ? `<button onclick="markDirectPatient('${l.id}')" class="px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">Mark Direct</button>` : ''}
+                  </div>
+                </div>
+              `;
+            }).join('') : '<div class="col-span-full bg-white border border-leaf-200 rounded-2xl p-8 text-center text-xs text-slate-500">No patient referrals for this selection.</div>'}
+          </div>
+        </div>
+      `;
+    }
+
+    window.openLeadModal = (editId = '') => {
+      const l = editId ? DB.leads.find(x => x.id === editId) : null;
+      const agents = filterBranch(DB.agents);
+      openModal(l ? 'Update Patient Referral / PID' : t('add_lead'), `
+        <form id="lead-form" class="space-y-3 text-xs">
+          <input type="hidden" id="ld-id" value="${esc(editId)}" />
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="font-semibold">PID Number (Auto-fills if exists)</label>
+              <input id="ld-pid" value="${esc(l?.pid||'')}" oninput="autoFillByPID(this.value)" placeholder="e.g. PID-2026-081" class="w-full mt-1 px-3 py-2 border rounded-xl font-mono" />
+            </div>
+            <div>
+              <label class="font-semibold">PID Creation Date & Time</label>
+              <input id="ld-pid-time" type="datetime-local" value="${l?.pidCreatedAt ? l.pidCreatedAt.slice(0,16) : ''}" class="w-full mt-1 px-3 py-2 border rounded-xl" />
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <div class="col-span-2"><label class="font-semibold">Patient Name *</label><input id="ld-name" required value="${esc(l?.patientName||'')}" class="w-full mt-1 px-3 py-2 border rounded-xl" /></div>
+            <div><label class="font-semibold">Age *</label><input id="ld-age" type="number" required value="${esc(l?.age||'')}" class="w-full mt-1 px-3 py-2 border rounded-xl" /></div>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <div><label class="font-semibold">Sex *</label>
+              <select id="ld-sex" class="w-full mt-1 px-3 py-2 border rounded-xl">
+                <option ${l?.sex==='Male'?'selected':''}>Male</option><option ${l?.sex==='Female'?'selected':''}>Female</option><option ${l?.sex==='Other'?'selected':''}>Other</option>
+              </select>
+            </div>
+            <div><label class="font-semibold">Village *</label><input id="ld-village" required value="${esc(l?.village||'')}" class="w-full mt-1 px-3 py-2 border rounded-xl" /></div>
+            <div><label class="font-semibold">Mandal *</label><input id="ld-mandal" required value="${esc(l?.mandal||'')}" class="w-full mt-1 px-3 py-2 border rounded-xl" /></div>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div><label class="font-semibold">District (Opt)</label><input id="ld-dist" value="${esc(l?.district||'')}" class="w-full mt-1 px-3 py-2 border rounded-xl" /></div>
+            <div><label class="font-semibold">Phone (Opt)</label><input id="ld-phone" value="${esc(l?.phone||'')}" class="w-full mt-1 px-3 py-2 border rounded-xl" /></div>
+          </div>
+          <div>
+            <label class="font-semibold">Referred By (RMP/Agent) *</label>
+            <select id="ld-agent" required class="w-full mt-1 px-3 py-2 border rounded-xl">
+              ${agents.map(a => `<option value="${a.id}" ${l?.agentId===a.id?'selected':''}>${a.uniqueId} — ${esc(a.name)} (${esc(a.village)})</option>`).join('')}
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div><label class="font-semibold">Case Type *</label>
+              <select id="ld-case" class="w-full mt-1 px-3 py-2 border rounded-xl">
+                <option ${l?.caseType==='OP'?'selected':''}>OP</option><option ${l?.caseType==='IP'?'selected':''}>IP</option><option ${l?.caseType==='IVF'?'selected':''}>IVF</option>
+              </select>
+            </div>
+            <div><label class="font-semibold">Billing Type (This Visit)</label>
+              <select id="ld-bill" class="w-full mt-1 px-3 py-2 border rounded-xl">
+                <option ${l?.billingType==='Paid'?'selected':''}>Paid</option>
+                <option ${l?.billingType==='Insurance'?'selected':''}>Insurance</option>
+                <option ${l?.billingType==='Self'?'selected':''}>Self</option>
+              </select>
+            </div>
+          </div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-leaf-600 text-white font-bold">Save Patient Referral</button>
+        </form>
+      `);
+
+      document.getElementById('lead-form').onsubmit = async (e) => {
+        e.preventDefault();
+        const id = document.getElementById('ld-id').value;
+        const ag = DB.agents.find(x => x.id === document.getElementById('ld-agent').value);
+        const pidVal = document.getElementById('ld-pid').value.trim();
+        const pidTimeRaw = document.getElementById('ld-pid-time').value;
+        const payload = {
+          branchId: session.branchId === 'ALL' ? (ag?.branchId || 'br_main') : session.branchId,
+          proId: l?.proId || (currentUser().role === 'pro' ? currentUser().id : 'u_pro1'),
+          agentId: ag.id, agentUniqueId: ag.uniqueId, agentName: ag.name,
+          patientName: document.getElementById('ld-name').value.trim(),
+          age: parseInt(document.getElementById('ld-age').value) || 0,
+          sex: document.getElementById('ld-sex').value,
+          village: document.getElementById('ld-village').value.trim(),
+          mandal: document.getElementById('ld-mandal').value.trim(),
+          district: document.getElementById('ld-dist').value.trim(),
+          phone: document.getElementById('ld-phone').value.trim(),
+          pid: pidVal,
+          pidCreatedAt: pidVal ? (pidTimeRaw ? new Date(pidTimeRaw).toISOString() : (l?.pidCreatedAt || new Date().toISOString())) : '',
+          caseType: document.getElementById('ld-case').value,
+          billingType: document.getElementById('ld-bill').value
+        };
+        if (id) {
+          const idx = DB.leads.findIndex(x => x.id === id);
+          if (idx > -1) {
+            DB.leads[idx] = { ...DB.leads[idx], ...payload };
+            DB.modifications.unshift({ id: 'mod_' + Date.now(), entityType: 'Patient', entityId: payload.pid || payload.patientName, byName: currentUser().name, timestamp: new Date().toISOString(), summary: `Updated patient referral / PID` });
+          }
+        } else {
+          DB.leads.unshift({
+            id: 'ld_' + Date.now(), sharedAt: new Date().toISOString(), dateStr: todayStr(),
+            isDirectOverride: false, directNote: '', amountPaid: 0, cutMode: 'percent', cutValue: 0, cutAmount: 0, voucherNo: '', payMode: 'Cash', settled: false,
+            ...payload
+          });
+        }
+        await saveDB();
+        closeModal();
+        toast('Patient referral saved!');
+        renderLeadsTab();
+        lucide.createIcons();
+      };
+    };
+
+    window.autoFillByPID = (pid) => {
+      const existing = DB.leads.find(l => l.pid && l.pid.toLowerCase() === pid.trim().toLowerCase());
+      if (!existing) return;
+      document.getElementById('ld-name').value = existing.patientName;
+      document.getElementById('ld-age').value = existing.age;
+      document.getElementById('ld-sex').value = existing.sex;
+      document.getElementById('ld-village').value = existing.village;
+      document.getElementById('ld-mandal').value = existing.mandal;
+      document.getElementById('ld-dist').value = existing.district || '';
+      document.getElementById('ld-phone').value = existing.phone || '';
+      toast('Existing PID details auto-filled!', 'info');
+    };
+
+    window.markDirectPatient = async (leadId) => {
+      const l = DB.leads.find(x => x.id === leadId);
+      if (!l) return;
+      l.isDirectOverride = true;
+      l.directNote = 'Patient confirmed direct visit without RMP recommendation.';
+      await saveDB();
+      toast('Marked as Direct Patient (original RMP thread preserved)', 'info');
+      renderLeadsTab();
+    };
+
+    window.shareLeadWhatsApp = (leadId) => {
+      const l = DB.leads.find(x => x.id === leadId);
+      if (!l) return;
+      const msg = `🏥 *Patient Referral (${l.caseType})*\n*Patient:* ${l.patientName} (${l.age}y / ${l.sex})\n*Village:* ${l.village}, ${l.mandal}\n*Referred By:* ${l.agentName} (${l.agentUniqueId})\n*Billing:* ${l.billingType}${l.pid ? `\n*PID:* ${l.pid}` : ''}`;
+      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+    };
+
+    // =========================================================================
+    // MODULE 5: ROUTE TIMETABLE & MANDAL COVERAGE GRAPH
+    // =========================================================================
+    function renderTimetableTab() {
+      const mc = document.getElementById('main-content');
+      const tDate = todayStr();
+      const pros = filterBranch(DB.users.filter(u => u.role === 'pro' && u.status !== 'Resigned'));
+      const allMandals = [...new Set(filterBranch(DB.routes).flatMap(r => r.mandals))];
+      const ttList = filterBranch(DB.timetable).sort((a,b) => a.dateStr.localeCompare(b.dateStr));
+
+      mc.innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 animate-fade">
+          <div class="lg:col-span-6 bg-white border border-leaf-200 rounded-2xl p-4 shadow-xs space-y-4">
+            <h2 class="text-sm font-bold text-slate-900">Mandal Route Timetable (Future Editable Only)</h2>
+            <form id="tt-form" class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+              <select id="tt-pro" class="px-3 py-2 border rounded-xl">${pros.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select>
+              <input id="tt-date" type="date" min="${tDate}" value="${tDate}" class="px-3 py-2 border rounded-xl" />
+              <select id="tt-mandal" class="px-3 py-2 border rounded-xl">${allMandals.map(m => `<option>${esc(m)}</option>`).join('')}</select>
+              <button type="submit" class="sm:col-span-3 py-2 rounded-xl bg-leaf-600 text-white font-bold">Schedule Mandal Visit</button>
+            </form>
+            <div class="space-y-2 max-h-72 overflow-y-auto">
+              ${ttList.map(x => {
+                const p = DB.users.find(u => u.id === x.proId);
+                const locked = x.dateStr < tDate;
+                return `
+                  <div class="p-3 rounded-xl border ${locked ? 'bg-slate-50 border-slate-200' : 'bg-leaf-50/50 border-leaf-200'} flex items-center justify-between text-xs">
+                    <div>
+                      <p class="font-bold text-slate-800">${esc(x.mandal)}</p>
+                      <p class="text-[11px] text-slate-500">${esc(p?.name)} • ${x.dateStr}</p>
+                    </div>
+                    ${locked ? '<span class="text-[10px] text-slate-400 font-semibold">Locked (Past)</span>' : `<button onclick="deleteTT('${x.id}')" class="text-rose-600 font-bold text-[11px]">Remove</button>`}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <div class="lg:col-span-6 bg-white border border-leaf-200 rounded-2xl p-4 shadow-xs">
+            <h3 class="text-sm font-bold text-slate-900 mb-3">Mandal Visit Frequency (Spot Neglected Mandals)</h3>
+            <canvas id="mandal-freq-chart" height="220"></canvas>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('tt-form').onsubmit = async (e) => {
+        e.preventDefault();
+        const pro = DB.users.find(u => u.id === document.getElementById('tt-pro').value);
+        DB.timetable.push({
+          id: 'tt_' + Date.now(), branchId: pro.branchId, proId: pro.id,
+          dateStr: document.getElementById('tt-date').value, mandal: document.getElementById('tt-mandal').value
+        });
+        await saveDB();
+        toast('Mandal scheduled!');
+        renderTimetableTab();
+      };
+
+      const counts = allMandals.map(m => filterBranch(DB.visits).filter(v => v.mandal === m).length);
+      const ctx = document.getElementById('mandal-freq-chart').getContext('2d');
+      activeCharts.push(new Chart(ctx, {
+        type: 'bar',
+        data: { labels: allMandals, datasets: [{ label: 'Total Visits', data: counts, backgroundColor: '#16a34a', borderRadius: 8 }] },
+        options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+      }));
+    }
+    window.deleteTT = async (id) => { DB.timetable = DB.timetable.filter(x => x.id !== id); await saveDB(); renderTimetableTab(); };
+
+    // =========================================================================
+    // MODULE 6: FINANCE, AD/CUT, PAYROLL & FUEL (ROLE-RESTRICTED)
+    // =========================================================================
+    function renderFinanceTab() {
+      const mc = document.getElementById('main-content');
+      const role = currentUser().role;
+      const fruitful = filterBranch(DB.leads).filter(l => l.pid);
+
+      // Supervisor ONLY sees individual AD/cut settlement queue (NO gross/net income or fuel)
+      if (role === 'supervisor') {
+        mc.innerHTML = `
+          <div class="bg-white border border-leaf-200 rounded-2xl p-4 shadow-xs space-y-3 animate-fade">
+            <h2 class="text-sm font-bold text-slate-900">AD / Transport Charges (Cut) Settlement Queue</h2>
+            <p class="text-xs text-slate-500">Supervisor view: Individual visit-level cut calculation & voucher settlement only.</p>
+            <div class="space-y-2.5">
+              ${fruitful.map(l => `
+                <div class="p-3.5 rounded-xl border ${l.settled ? 'bg-leaf-50 border-leaf-200' : 'bg-white border-slate-200'} flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div>
+                    <p class="font-bold">${esc(l.patientName)} (${l.pid}) • ${l.caseType} • ${l.billingType}</p>
+                    <p class="text-slate-500">Agent: ${esc(l.agentName)} (${l.agentUniqueId})</p>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    ${l.settled ? `<span class="px-2.5 py-1 rounded-full bg-leaf-600 text-white font-bold">Settled ₹${l.cutAmount} (${esc(l.voucherNo)})</span>`
+                    : `<button onclick="openSettleModal('${l.id}')" class="px-3 py-1.5 rounded-xl bg-leaf-600 text-white font-bold">Calculate & Settle AD</button>`}
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      // Admin & Management Full Finance
+      const pros = filterBranch(DB.users.filter(u => u.role === 'pro' && u.status !== 'Resigned'));
+      const renderLedger = (type) => {
+        const rows = fruitful.filter(l => l.caseType === type);
+        const totPaid = rows.reduce((s, x) => s + (x.amountPaid||0), 0);
+        const totCut = rows.reduce((s, x) => s + (x.cutAmount||0), 0);
+        return `
+          <div class="bg-white border border-leaf-200 rounded-2xl p-4 shadow-xs">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-leaf-800 mb-2">${type} AD Disbursement Ledger</h3>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead><tr class="border-b text-[11px] text-slate-500"><th class="py-2">Patient / PID</th><th>Agent</th><th>Billing</th><th>Paid (₹)</th><th>AD Cut (₹)</th><th>Voucher / Status</th></tr></thead>
+                <tbody class="divide-y">
+                  ${rows.map(r => `
+                    <tr>
+                      <td class="py-2 font-semibold">${esc(r.patientName)} <span class="text-[10px] font-mono text-slate-400">${r.pid}</span></td>
+                      <td>${esc(r.agentName)}</td>
+                      <td>${r.billingType}</td>
+                      <td>₹${(r.amountPaid||0).toLocaleString()}</td>
+                      <td class="font-bold text-leaf-700">₹${(r.cutAmount||0).toLocaleString()}</td>
+                      <td>${r.settled ? `<span class="text-leaf-700 font-bold">${esc(r.voucherNo)} (${r.payMode})</span>` : `<button onclick="openSettleModal('${r.id}')" class="px-2 py-1 rounded bg-leaf-600 text-white text-[10px] font-bold">Settle</button>`}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+                <tfoot><tr class="border-t font-extrabold bg-leaf-50"><td colspan="3" class="py-2 px-2">Total ${type}</td><td>₹${totPaid.toLocaleString()}</td><td class="text-leaf-800">₹${totCut.toLocaleString()}</td><td></td></tr></tfoot>
+              </table>
+            </div>
+          </div>
+        `;
+      };
+
+      mc.innerHTML = `
+        <div class="space-y-4 animate-fade">
+          ${renderLedger('OP')}
+          ${renderLedger('IP')}
+          ${renderLedger('IVF')}
+
+          <!-- PRO Payroll, Fuel Estimator & Expense vs Income -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div class="lg:col-span-7 bg-white border border-leaf-200 rounded-2xl p-4 shadow-xs space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="text-sm font-bold text-slate-900">PRO Payroll, Advances & Fuel Estimator</h3>
+                <span class="text-[11px] font-semibold text-leaf-700">Fuel: ₹${DB.settings.fuelPrice}/L • PF: ${DB.settings.pfEnabled ? DB.settings.pfPercent+'%' : 'Off'}</span>
+              </div>
+              <div class="space-y-2.5">
+                ${pros.map(p => {
+                  const presentDays = new Set(DB.visits.filter(v => v.proId === p.id).map(v => v.dateStr)).size || 1;
+                  const proVisits = DB.visits.filter(v => v.proId === p.id);
+                  const estKm = proVisits.length * 14; // Round-trip estimate
+                  const fuelCost = Math.round((estKm / (p.mileage || 45)) * DB.settings.fuelPrice);
+                  const pfDed = DB.settings.pfEnabled ? Math.round((p.baseSalary * DB.settings.pfPercent) / 100) : 0;
+                  const advDed = (p.advances||[]).reduce((s, a) => s + (a.mode === 'full' ? a.remaining : Math.round(a.amount / (a.months||1))), 0);
+                  const netPay = Math.max(0, p.baseSalary + (presentDays * p.dailyTaDa) - pfDed - advDed);
+                  const inc = DB.leads.filter(l => l.proId === p.id && l.pid).reduce((s, l) => s + (l.amountPaid||0), 0);
+                  return `
+                    <div class="p-3 rounded-xl bg-leaf-50/50 border border-leaf-200 text-xs space-y-1">
+                      <div class="flex justify-between font-bold text-slate-900">
+                        <span>${esc(p.name)} (Present: ${presentDays}d)</span>
+                        <span class="text-leaf-700">Income Gen: ₹${inc.toLocaleString()}</span>
+                      </div>
+                      <div class="grid grid-cols-2 sm:grid-cols-4 gap-1 text-[11px] text-slate-600">
+                        <span>Base+TADA: ₹${(p.baseSalary + presentDays*p.dailyTaDa).toLocaleString()}</span>
+                        <span>PF: -₹${pfDed}</span>
+                        <span>Adv Ded: -₹${advDed}</span>
+                        <span>Est Fuel: ₹${fuelCost}</span>
+                      </div>
+                      <div class="font-bold text-slate-800 pt-1 border-t border-leaf-100">Net Payable Salary: ₹${netPay.toLocaleString()}</div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
+            <div class="lg:col-span-5 bg-white border border-leaf-200 rounded-2xl p-4 shadow-xs">
+              <h3 class="text-sm font-bold text-slate-900 mb-3">PRO Expense vs Income Generated</h3>
+              <canvas id="exp-inc-chart" height="220"></canvas>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const labels = pros.map(p => p.name.split(' ')[0]);
+      const expData = pros.map(p => p.baseSalary + 3000);
+      const incData = pros.map(p => DB.leads.filter(l => l.proId === p.id && l.pid).reduce((s, l) => s + (l.amountPaid||0), 0));
+      activeCharts.push(new Chart(document.getElementById('exp-inc-chart').getContext('2d'), {
+        type: 'bar',
+        data: { labels, datasets: [
+          { label: 'Expense (₹)', data: expData, backgroundColor: '#f43f5e', borderRadius: 6 },
+          { label: 'Income (₹)', data: incData, backgroundColor: '#16a34a', borderRadius: 6 }
+        ]},
+        options: { responsive: true }
+      }));
+    }
+
+    window.openSettleModal = (leadId) => {
+      const l = DB.leads.find(x => x.id === leadId);
+      if (!l) return;
+      const noCut = l.billingType === 'Insurance' || l.billingType === 'Self';
+      openModal(`Settle AD Cut — ${l.patientName}`, `
+        <form id="settle-form" class="space-y-3 text-xs">
+          ${noCut ? '<div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 font-bold">Insurance / Self Visit: AD Cut is automatically ₹0.</div>' : ''}
+          <div><label class="font-semibold">Amount Paid by Patient (₹) *</label><input id="st-paid" type="number" required value="${l.amountPaid||0}" class="w-full mt-1 px-3 py-2 border rounded-xl" /></div>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="font-semibold">Cut Mode</label><select id="st-mode" class="w-full mt-1 px-3 py-2 border rounded-xl"><option value="percent">Percentage (%)</option><option value="fixed">Fixed (₹)</option></select></div>
+            <div><label class="font-semibold">Cut Value</label><input id="st-val" type="number" value="${noCut ? 0 : (l.cutValue||10)}" ${noCut ? 'readonly' : ''} class="w-full mt-1 px-3 py-2 border rounded-xl" /></div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="font-semibold">Alphanumeric Voucher No *</label><input id="st-vch" required placeholder="VCH-2026-99" value="${esc(l.voucherNo||'')}" class="w-full mt-1 px-3 py-2 border rounded-xl font-mono" /></div>
+            <div><label class="font-semibold">Payment Mode</label><select id="st-pay" class="w-full mt-1 px-3 py-2 border rounded-xl"><option>UPI</option><option>Cash</option></select></div>
+          </div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-leaf-600 text-white font-bold">Mark Settled</button>
+        </form>
+      `);
+      document.getElementById('settle-form').onsubmit = async (e) => {
+        e.preventDefault();
+        const paid = parseFloat(document.getElementById('st-paid').value) || 0;
+        const mode = document.getElementById('st-mode').value;
+        const val = noCut ? 0 : (parseFloat(document.getElementById('st-val').value) || 0);
+        l.amountPaid = paid;
+        l.cutMode = mode;
+        l.cutValue = val;
+        l.cutAmount = noCut ? 0 : (mode === 'percent' ? Math.round((paid * val)/100) : val);
+        l.voucherNo = document.getElementById('st-vch').value.trim();
+        l.payMode = document.getElementById('st-pay').value;
+        l.settled = true;
+        await saveDB();
+        closeModal();
+        toast(`Settled! AD Cut: ₹${l.cutAmount}`);
+        renderFinanceTab();
+      };
+    };
+
+    // =========================================================================
+    // MODULE 7: ANALYTICS, % SHARE & CUMULATIVE STAR RATINGS
+    // =========================================================================
+    function renderAnalyticsTab() {
+      const mc = document.getElementById('main-content');
+      const role = currentUser().role;
+      const showIncome = role === 'super_admin' || role === 'management';
+      const leads = filterBranch(DB.leads).filter(l => l.pid);
+      const totalRefs = leads.length || 1;
+      const totalInc = leads.reduce((s, l) => s + (l.amountPaid||0), 0) || 1;
+      const pros = filterBranch(DB.users.filter(u => u.role === 'pro'));
+
+      mc.innerHTML = `
+        <div class="space-y-4 animate-fade">
+          <div class="bg-white border border-leaf-200 rounded-2xl p-4 shadow-xs">
+            <h2 class="text-sm font-bold text-slate-900 mb-3">PRO Performance, % Share & Cumulative Star Ratings</h2>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead><tr class="border-b text-[11px] text-slate-500">
+                  <th class="py-2">PRO</th><th>Fruitful Leads</th><th>% Ref Share</th>
+                  ${showIncome ? '<th>Income (₹)</th><th>% Inc Share</th>' : ''}
+                  <th>Stars (OP/IP/IVF)</th><th>Badge</th>
+                </tr></thead>
+                <tbody class="divide-y">
+                  ${pros.map(p => {
+                    const pl = leads.filter(l => l.proId === p.id);
+                    const inc = pl.reduce((s, l) => s + (l.amountPaid||0), 0);
+                    const op = pl.filter(l => l.caseType === 'OP');
+                    const ip = pl.filter(l => l.caseType === 'IP');
+                    const ivf = pl.filter(l => l.caseType === 'IVF');
+                    let stars = 0;
+                    if (op.length >= 60) stars++; if (op.reduce((s,x)=>s+(x.amountPaid||0),0) >= 150000) stars++;
+                    if (ip.length >= 10) stars++; if (ip.reduce((s,x)=>s+(x.amountPaid||0),0) >= 300000) stars++;
+                    if (ivf.length >= 2) stars++; if (ivf.reduce((s,x)=>s+(x.amountPaid||0),0) >= 500000) stars++;
+                    const autoThumb = pl.length >= 2 ? '👍' : '👎';
+                    return `
+                      <tr>
+                        <td class="py-2.5 font-bold">${esc(p.name)}</td>
+                        <td>${pl.length}</td>
+                        <td class="font-semibold text-leaf-700">${((pl.length/totalRefs)*100).toFixed(1)}%</td>
+                        ${showIncome ? `<td>₹${inc.toLocaleString()}</td><td class="font-semibold text-leaf-700">${((inc/totalInc)*100).toFixed(1)}%</td>` : ''}
+                        <td class="text-amber-600 font-bold">${stars ? '★'.repeat(stars) : '0 ★'}</td>
+                        <td>${autoThumb}</td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="bg-white border border-leaf-200 rounded-2xl p-4 shadow-xs">
+            <h3 class="text-sm font-bold text-slate-900 mb-3">Referral Contribution by Mandal</h3>
+            <canvas id="analytics-mandal-chart" height="160"></canvas>
+          </div>
+        </div>
+      `;
+
+      const mMap = {};
+      leads.forEach(l => mMap[l.mandal] = (mMap[l.mandal]||0) + 1);
+      activeCharts.push(new Chart(document.getElementById('analytics-mandal-chart').getContext('2d'), {
+        type: 'doughnut',
+        data: { labels: Object.keys(mMap), datasets: [{ data: Object.values(mMap), backgroundColor: ['#16a34a','#059669','#22c55e','#86efac'] }] },
+        options: { responsive: true }
+      }));
+    }
+
+    // =========================================================================
+    // MODULE 8: MASTERS & PRO PROFILES (ADMIN / MANAGEMENT)
+    // =========================================================================
+    function renderMastersTab() {
+      const mc = document.getElementById('main-content');
+      const isSA = currentUser().role === 'super_admin';
+
+      mc.innerHTML = `
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 animate-fade">
+          <!-- Add Branch / Store -->
+          <div class="bg-white border border-leaf-200 rounded-2xl p-4 shadow-xs space-y-3">
+            <h3 class="text-sm font-bold text-slate-900">Branches / Stores (Multi-Store)</h3>
+            <div class="flex gap-2">
+              <input id="m-branch" placeholder="New Branch Name..." class="flex-1 px-3 py-2 border rounded-xl text-xs" />
+              <button onclick="addMasterBranch()" class="px-4 py-2 rounded-xl bg-leaf-600 text-white text-xs font-bold">Add</button>
+            </div>
+            <div class="flex flex-wrap gap-1.5">${DB.branches.map(b => `<span class="px-2.5 py-1 rounded-full bg-leaf-50 border border-leaf-200 text-xs font-semibold">${esc(b.name)}</span>`).join('')}</div>
+          </div>
+
+          <!-- Referral Agent Categories -->
+          <div class="bg-white border border-leaf-200 rounded-2xl p-4 shadow-xs space-y-3">
+            <h3 class="text-sm font-bold text-slate-900">Referral Agent Categories</h3>
+            <div class="flex gap-2">
+              <input id="m-cat" placeholder="e.g. Diagnostic Owner..." class="flex-1 px-3 py-2 border rounded-xl text-xs" />
+              <button onclick="addMasterCat()" class="px-4 py-2 rounded-xl bg-leaf-600 text-white text-xs font-bold">Add</button>
+            </div>
+            <div class="flex flex-wrap gap-1.5">${DB.categories.map(c => `<span class="px-2.5 py-1 rounded-full bg-leaf-50 border border-leaf-200 text-xs font-semibold">${esc(c)}</span>`).join('')}</div>
+          </div>
+
+          <!-- Global Settings & Super Admin Toggles -->
+          <div class="bg-white border border-leaf-200 rounded-2xl p-4 shadow-xs space-y-3 md:col-span-2">
+            <h3 class="text-sm font-bold text-slate-900">System Settings, PF, Fuel & Role Permissions</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+              <div><label class="font-semibold">Fuel Price (₹/L)</label><input id="s-fuel" type="number" value="${DB.settings.fuelPrice}" class="w-full mt-1 px-3 py-2 border rounded-xl" /></div>
+              <div><label class="font-semibold">Map Reset Expiry</label>
+                <select id="s-exp" class="w-full mt-1 px-3 py-2 border rounded-xl">
+                  <option value="daily" ${DB.settings.mapExpiry==='daily'?'selected':''}>Daily (Default)</option>
+                  <option value="weekly" ${DB.settings.mapExpiry==='weekly'?'selected':''}>Weekly</option>
+                  <option value="monthly" ${DB.settings.mapExpiry==='monthly'?'selected':''}>Monthly</option>
+                </select>
+              </div>
+              <div class="flex items-center gap-2 pt-5">
+                <input id="s-pf" type="checkbox" ${DB.settings.pfEnabled?'checked':''} class="w-4 h-4 accent-leaf-600" />
+                <label class="font-semibold">Enable PF Deduction (${DB.settings.pfPercent}%)</label>
+              </div>
+            </div>
+            ${isSA ? `
+              <div class="pt-3 border-t flex flex-wrap gap-4 text-xs">
+                <label class="flex items-center gap-2"><input id="p-mgmt-del" type="checkbox" ${DB.settings.rolePermissions.managementCanDeleteVisits?'checked':''} class="accent-leaf-600" /> Allow Management to Delete Visit Logs</label>
+                <label class="flex items-center gap-2"><input id="p-sup-edit" type="checkbox" ${DB.settings.rolePermissions.supervisorCanEditVisits?'checked':''} class="accent-leaf-600" /> Allow Supervisor to Edit Visit Logs</label>
+              </div>
+            ` : ''}
+            <button onclick="saveMasterSettings()" class="px-5 py-2.5 rounded-xl bg-leaf-600 text-white text-xs font-bold">Save Settings</button>
+          </div>
+        </div>
+      `;
+    }
+
+    window.addMasterBranch = async () => {
+      const v = document.getElementById('m-branch').value.trim(); if (!v) return;
+      DB.branches.push({ id: 'br_' + Date.now(), name: v }); await saveDB(); toast('Branch added!'); enterApp();
+    };
+    window.addMasterCat = async () => {
+      const v = document.getElementById('m-cat').value.trim(); if (!v) return;
+      DB.categories.push(v); await saveDB(); toast('Category added!'); renderMastersTab();
+    };
+    window.saveMasterSettings = async () => {
+      DB.settings.fuelPrice = parseFloat(document.getElementById('s-fuel').value) || 109;
+      DB.settings.mapExpiry = document.getElementById('s-exp').value;
+      DB.settings.pfEnabled = document.getElementById('s-pf').checked;
+      const d1 = document.getElementById('p-mgmt-del'); if (d1) DB.settings.rolePermissions.managementCanDeleteVisits = d1.checked;
+      const d2 = document.getElementById('p-sup-edit'); if (d2) DB.settings.rolePermissions.supervisorCanEditVisits = d2.checked;
+      await saveDB(); toast('Settings saved!');
+    };
+
+    // ==================== BOOTSTRAP ====================
+    window.addEventListener('DOMContentLoaded', async () => {
+      await initStorage();
+      applyStaticI18n();
+      if (session.userId && currentUser()) enterApp();
+      else document.getElementById('login-screen').classList.remove('hidden');
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
